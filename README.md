@@ -21,9 +21,9 @@
 </h3>
 
 <p align="center">
-  <a href="https://github.com/exorev07/AgentLine/releases/latest"><b>Download</b></a>
+  <a href="https://github.com/exorev07/AgentLine/releases/latest"><b>Download for Windows</b></a>
   &nbsp;·&nbsp;
-  <a href="src/AgentLine.Linux/README.md">Linux (experimental)</a>
+  <a href="src/AgentLine.Linux/README.md">Install on Linux (experimental)</a>
   &nbsp;·&nbsp;
   <a href="#supported-agents">Supported agents</a>
   &nbsp;·&nbsp;
