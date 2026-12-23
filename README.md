@@ -23,6 +23,8 @@
 <p align="center">
   <a href="https://github.com/exorev07/AgentLine/releases/latest"><b>Download</b></a>
   &nbsp;·&nbsp;
+  <a href="src/AgentLine.Linux/README.md">Linux (experimental)</a>
+  &nbsp;·&nbsp;
   <a href="#supported-agents">Supported agents</a>
   &nbsp;·&nbsp;
   <a href="#settings">Settings</a>
