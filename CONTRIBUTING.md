@@ -7,14 +7,15 @@ Thanks for helping. Bug reports, ideas and pull requests are all welcome.
 [Open a bug report](https://github.com/exorev07/AgentLine/issues/new?template=bug_report.yml).
 The form asks for what helps most:
 
-- your Windows version and AgentLine version (right-click the widget or tray icon: the
+- your AgentLine version (right-click the widget or tray icon, or on Linux the session list: the
   version is the first line of the menu)
+- your Windows version, or your Linux distribution, desktop, and whether it's X11 or Wayland
 - which agent (Claude Code or Codex) and how it was running: Windows Terminal, the classic
-  console or the VS Code extension
+  console, a Linux terminal or the VS Code extension
 - your taskbar setup, if the bug is about where the widget sits (alignment, size, position,
   auto-hide, display scaling)
 - the error log, if there is one: right-click the widget or tray icon > **View logs**, or
-  `%LOCALAPPDATA%\AgentLine\error.log`
+  `%LOCALAPPDATA%\AgentLine\error.log` (Linux: `~/.local/share/AgentLine/error.log`)
 
 The error log has only times, errors and stack traces, with your user folder shown as `~`.
 Still, read it before pasting, and leave out anything you'd rather not share.
@@ -50,7 +51,7 @@ request. Run the tests below locally first to save a round trip.
 
 ### Build and test
 
-Needs Windows 11 and the [.NET 10 SDK](https://dotnet.microsoft.com/download).
+**Windows** needs Windows 11 and the [.NET 10 SDK](https://dotnet.microsoft.com/download).
 
 ```powershell
 dotnet build src/AgentLine -c Release                                   # the app
@@ -59,7 +60,11 @@ powershell -ExecutionPolicy Bypass -File hooks\test-hook.ps1            # hook t
 powershell -ExecutionPolicy Bypass -File installer\test-hook-setup.ps1  # settings.json edit tests
 ```
 
-The Linux side (experimental) needs the .NET 10 SDK, clang or gcc, and python3 for the tests:
+Run the app from `src/AgentLine/bin/Release/net10.0-windows/AgentLine.exe`. Only one copy runs at a
+time: starting another takes over from the running one.
+
+**Linux** (experimental) needs the .NET 10 SDK, clang or gcc with the zlib headers, and python3 for
+the tests:
 
 ```sh
 hooks/linux/test-hook.sh             # builds the hook, then tests it
@@ -72,7 +77,45 @@ request. Linux-only code in a shared file goes inside `#if AGENTLINE_LINUX`.
 
 To try the app without real sessions, point it at a folder of made-up state files first:
 `$env:AGENTLINE_STATE_DIR = "C:\temp\agentline-test"`. The state file format is in
-[hooks/README.md](hooks/README.md). Starting a second copy takes over from the running one.
+[hooks/README.md](hooks/README.md).
+
+### Install from source, or build the installer
+
+On Linux, `./install.sh` is the normal way to install: see the [Linux guide](docs/linux.md#install).
+
+On Windows, `install.ps1` builds the app and installs it into `%LOCALAPPDATA%\AgentLine\app\` with the
+same hooks, login entry and shortcut as the installer. It shows what it will change and asks first.
+Use it or the installer, not both.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File install.ps1             # install or update
+powershell -ExecutionPolicy Bypass -File install.ps1 -Uninstall  # remove everything
+```
+
+To build the installer itself, install [Inno Setup](https://jrsoftware.org/inno-setup) 6.7 or later
+(`winget install JRSoftware.InnoSetup`), then:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File installer\build.ps1
+```
+
+It writes `installer\out\AgentLine-Setup-<version>.exe`; the version comes from
+`src/AgentLine/AgentLine.csproj`.
+
+### Project layout
+
+```text
+src/AgentLine/        the Windows app (C# / WPF, .NET 10)
+src/AgentLine.Linux/  the Linux app (C# / Avalonia, experimental)
+hooks/                the hook program, its tests and the state file format
+hooks/linux/          the same hook built for Linux, and its tests
+installer/            the Windows installer (Inno Setup), its build script and tests
+install.ps1           install or uninstall from source on Windows
+install.sh            install or uninstall on Linux
+docs/                 the user guides and their pictures
+AGENTS.md             guidance for coding agents working on AgentLine (CLAUDE.md imports it)
+.github/              the build workflows, issue forms and pull request template
+```
 
 [AGENTS.md](AGENTS.md) describes the architecture and the rules below in more detail; it's
 written for coding agents but reads fine for people too. If you use one, it picks the file up

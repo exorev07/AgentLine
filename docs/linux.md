@@ -1,0 +1,185 @@
+# AgentLine on Linux
+
+AgentLine for the XFCE panel: the same widget, session list and notifications as on Windows.
+
+> [!IMPORTANT]
+> **Linux support is experimental.** So far it has been tried on one setup: Linux Mint 22.3, XFCE 4.18
+> on X11, with Claude Code 2.1.353 and Codex 0.174. There's no ready-made download yet, so you build it
+> from source with one script. If you try it elsewhere, please
+> [say how it went](https://github.com/exorev07/AgentLine/discussions).
+
+![AgentLine on XFCE on X11, in two parts. First, Claude Code in VS Code and Codex in a terminal work at the same time; when Claude Code asks for permission the widget on the panel turns amber and a notification comes up, and its Show button brings VS Code to the front. Hovering the widget shows its tooltip, clicking it opens the panel with every session, and clicking a row brings that session's window to the front. Then the same with Claude Code and Codex both in terminals, until both are done. Pauses are cut](https://github.com/user-attachments/assets/0318a627-eb0b-4d10-a0f6-79e1eb000154)
+
+- [What works where](#what-works-where)
+- [Install](#install)
+- [Using it](#using-it)
+- [Waybar, Polybar and other bars](#waybar-polybar-and-other-bars)
+- [Settings](#settings)
+- [Update or uninstall](#update-or-uninstall)
+- [Troubleshooting](#troubleshooting)
+- [What's missing compared to Windows](#whats-missing-compared-to-windows)
+
+## What works where
+
+| | XFCE on X11 | Other desktops on X11 | Wayland |
+|---|---|---|---|
+| Widget in the panel | Yes | No | No |
+| Status text for a bar (Waybar, Polybar) | Yes | Should work | Should work |
+| Session list, settings, notifications | Yes | Should work | Should work |
+| Click a session to open its window | Yes | Should work | No |
+
+"Should work" means it isn't tied to XFCE, but nobody has reported trying it yet.
+
+## Install
+
+**1. Install what it needs.** On Linux Mint 22 or Ubuntu 24.04:
+
+```sh
+sudo apt update
+sudo apt install git dotnet-sdk-10.0 clang zlib1g-dev xfce4-genmon-plugin
+```
+
+On other distributions, install the same things under their own names:
+
+| | What for |
+|---|---|
+| [.NET 10 SDK](https://learn.microsoft.com/dotnet/core/install/linux) | Builds and runs the app. Keep it installed |
+| clang or gcc, with the zlib headers | Builds the hook |
+| Generic Monitor plugin (`xfce4-genmon-plugin`) | Shows the widget in the XFCE panel. Not needed on other desktops |
+
+**2. Build and install AgentLine.**
+
+```sh
+git clone https://github.com/exorev07/AgentLine.git
+cd AgentLine
+mkdir -p ~/.local/bin
+./install.sh
+```
+
+The script lists everything it will change and asks before it starts. It needs no `sudo`.
+
+**3. Put the widget in the panel** (XFCE only).
+
+```sh
+~/.local/bin/agentline panel-widget add
+```
+
+**4. Restart any open Claude Code or Codex sessions.** Codex asks once to review the new hooks: choose
+**Trust all**.
+
+The widget appears in the panel, just left of the tray, while a session is open.
+
+<details>
+<summary>What <code>install.sh</code> changes</summary>
+
+| What | Where |
+|---|---|
+| The app and the hook | `~/.local/share/AgentLine/` |
+| The `agentline` command | `~/.local/bin/`, if that folder exists. Never over a file that isn't AgentLine's |
+| AgentLine's hooks, next to any you already have | `~/.claude/settings.json` and, if Codex is installed, `~/.codex/hooks.json` (each backed up first) |
+| Start at login | `~/.config/autostart/agentline.desktop` |
+| An applications menu entry, which opens the settings | `~/.local/share/applications/agentline.desktop` |
+| The JetBrains Mono font, for the widget | `~/.local/share/fonts/AgentLine/` |
+
+`agentline panel-widget add` changes the XFCE panel's settings, and copies them first to
+`~/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml.agentline-backup-<time>`.
+
+Running `install.sh` again is safe. It doesn't add anything twice, and keeps start at login off if you
+turned it off. Use `./install.sh -y` to skip the question.
+</details>
+
+## Using it
+
+- **The widget** shows the session that most needs you: the action on line 1; the project, model and time
+  on line 2; then `+N` for your other sessions. The logo is coral (Claude Code) or periwinkle (Codex)
+  while working, amber while it needs you, and grey when done or quiet. Hover it for a tooltip with every
+  session.
+- **Click the widget** to open the session list. Rest the pointer on a session to see its details. Esc, or
+  a click elsewhere, closes the list.
+- **Click a session** in the list to bring its terminal or VS Code window to the front (X11 only). When a
+  terminal has several windows, AgentLine picks the one whose title names the project. It doesn't switch
+  tabs.
+- **Right-click the session list** for the menu: show or hide the widget, start at login, settings, report
+  a bug, view logs and exit.
+- **Notifications** tell you when a session needs you and, if you turn it on, when one finishes. Clicking
+  one opens the session.
+
+## Waybar, Polybar and other bars
+
+`agentline status` prints the first session as one line of text, for Polybar and similar bars.
+`agentline status --json` prints what a Waybar custom module reads:
+
+```json
+"custom/agentline": {
+    "exec": "agentline status --json",
+    "return-type": "json",
+    "escape": true,
+    "interval": 2
+}
+```
+
+Keep `"escape": true`: without it, an `&` or `<` in a command or file name breaks the text. To style it,
+use the classes `working`, `needs_you`, `idle`, `quiet` and `none`. If your bar can't find `agentline`,
+give it the full path, `/home/<you>/.local/bin/agentline`.
+
+To open the session list from a click or a keyboard shortcut, run `agentline flyout`.
+
+## Settings
+
+Open them from the applications menu (**AgentLine**), the right-click menu, or with `agentline settings`.
+You can change the theme, the widget's size and what it shows, when a session goes quiet, notifications,
+start at login and the tray icon (off by default). The About section shows whether the hooks are working,
+and can add or remove them. Changes are saved at once, in `~/.local/share/AgentLine/settings.json`.
+
+| Command | What it does |
+|---|---|
+| `agentline` | Starts AgentLine |
+| `agentline flyout` | Opens or closes the session list |
+| `agentline settings` | Opens the settings |
+| `agentline status` | Prints the first session (`--json` for all of them) |
+| `agentline panel-widget add` / `remove` | Puts the widget in the XFCE panel, or takes it out |
+| `agentline --start-at-login on` / `off` | Turns start at login on or off |
+| `agentline --install-hooks` / `--remove-hooks` | Adds or removes AgentLine's hooks |
+| `agentline --exit` | Quits AgentLine |
+
+## Update or uninstall
+
+There's no update check on Linux yet. From the folder you cloned:
+
+```sh
+git pull && ./install.sh     # update
+./install.sh --uninstall     # remove everything, including the panel widget
+```
+
+Uninstalling keeps your own hooks, and the backups of your agents' settings next to the originals. To hear
+about new versions, choose **Watch > Custom > Releases** on the
+[repository page](https://github.com/exorev07/AgentLine).
+
+## Troubleshooting
+
+- **`agentline: command not found`.** Run it as `~/.local/bin/agentline`. If that folder is new, sign out
+  and back in so your shell finds it. If the file isn't there, the folder didn't exist when you installed:
+  run `mkdir -p ~/.local/bin`, then `./install.sh` again.
+- **The widget doesn't appear.** It shows only while AgentLine is running and a session is open. Start
+  AgentLine with `agentline`, restart sessions that were open before you installed, and check that
+  `agentline panel-widget add` worked.
+- **Codex sessions don't appear.** Run `/hooks` in Codex and trust AgentLine's. If you installed Codex
+  after AgentLine, run `agentline --install-hooks`.
+- **The app stopped starting after a .NET change.** It runs on the .NET 10 SDK it was built with. If you
+  moved or removed that, install the SDK again and rerun `./install.sh`.
+
+Still stuck? [Report a bug](https://github.com/exorev07/AgentLine/issues/new?template=bug_report.yml) with
+your distribution, desktop, and whether it's X11 or Wayland. The log is
+`~/.local/share/AgentLine/error.log`. The [limits of the agents' own hooks](guide.md#known-limitations)
+are the same as on Windows.
+
+## What's missing compared to Windows
+
+- A ready-made download, and the update check
+- A panel widget for desktops other than XFCE
+- Opening a session's window on Wayland, and switching to its terminal tab (tmux, kitty, WezTerm)
+- The see-through widget background
+- Exporting, importing and resetting the settings
+
+Want to help with one of these? See [Contributing](../CONTRIBUTING.md) and the
+[developer notes](../src/AgentLine.Linux/README.md).

@@ -12,10 +12,10 @@ Use GitHub's private reporting: the repository's **Security** tab >
 Only you and the maintainer see the report.
 
 Please don't open a public issue for a security problem. Say what you found, how to reproduce
-it, and the AgentLine and Windows versions. I'll reply as soon as I can and credit you in the
+it, and the AgentLine version and your system (Windows version, or Linux distribution). I'll reply as soon as I can and credit you in the
 release notes unless you'd rather not be named.
 
 ## Supported versions
 
-Fixes go into the latest release. AgentLine checks for updates once a day and tells you when a
-new version is out.
+Fixes go into the latest release. On Windows, AgentLine checks for updates once a
+day and tells you when a new version is out; on Linux, watch the repository's releases.

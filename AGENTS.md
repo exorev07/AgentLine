@@ -2,8 +2,9 @@
 
 Guidance for coding agents (Claude Code, Codex, Gemini CLI, Antigravity, ...) and people
 working on AgentLine. Codex and Antigravity read this file directly, CLAUDE.md only imports
-it, and `.gemini/settings.json` points Gemini CLI at it. README.md covers what it does and
-how to install it; hooks/README.md has the state file format; CONTRIBUTING.md has how to
+it, and `.gemini/settings.json` points Gemini CLI at it. README.md is the short front page (what
+it does, how to install it); the details users need go in docs/guide.md (Windows) and
+docs/linux.md; hooks/README.md has the state file format; CONTRIBUTING.md has how to
 report issues and send pull requests (open an issue first for anything bigger than a small
 fix).
 
@@ -94,7 +95,8 @@ agent's name, logo and working colour (`Agents.cs`).
 ## Linux (experimental)
 
 The hook (`hooks/linux/`), the app (`src/AgentLine.Linux/`) and `install.sh` (issue #1). Each
-folder's README has the details. Tried on XFCE on X11 only.
+folder's README has the details for developers, docs/linux.md the guide for users. Tried on XFCE
+on X11 only.
 
 - **App:** `agentline`, on Avalonia (`Gui/`) with Tmds.DBus.Protocol for notifications. Run with
   no arguments it is the app (hover panel, settings, notifications, optional tray icon); with
@@ -131,7 +133,7 @@ values only in the repo), then:
 - **App:** `Agents.cs` (name, logo key, working colour key), a single-colour logo geometry in
   `Assets/` merged in `App.xaml`, a working colour in both `Themes/Dark.xaml` and
   `Light.xaml` (see Style), and its model ids in `ModelName.cs`.
-- **Docs:** README's supported agents table, requirements and trademark note, the licence
+- **Docs:** README's supported agents table and trademark note, docs/guide.md and docs/linux.md, the licence
   credit in the settings' About section, and the agent lists in `.github/ISSUE_TEMPLATE/`.
 
 ## Hard rules

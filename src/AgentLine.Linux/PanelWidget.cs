@@ -28,7 +28,7 @@ public static class PanelWidget
         {
             if (!Has("xfconf-query"))
             {
-                Console.Error.WriteLine("This isn't an XFCE desktop (no xfconf-query): add the widget to your panel by hand, see src/AgentLine.Linux/README.md.");
+                Console.Error.WriteLine("This isn't an XFCE desktop (no xfconf-query): add the widget to your panel by hand, see docs/linux.md.");
                 return 1;
             }
             return args[1] == "add" ? Add() : Remove();
