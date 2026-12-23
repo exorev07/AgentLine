@@ -55,7 +55,7 @@ public static class PanelWidget
             pluginFolders = new[] { testFolder };
         if (!pluginFolders.Any(f => File.Exists(Path.Combine(f, "libgenmon.so"))))
         {
-            Console.Error.WriteLine("The Generic Monitor plugin (xfce4-genmon-plugin) isn't installed; the tray icon still shows the sessions.");
+            Console.Error.WriteLine("The Generic Monitor plugin (xfce4-genmon-plugin) isn't installed. Install it, then run this again. Without it, 'agentline flyout' opens the session list.");
             return 1;
         }
         if (Ours().Count > 0)
