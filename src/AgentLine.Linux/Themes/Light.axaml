@@ -1,0 +1,39 @@
+<!-- AgentLine on Linux: the light palette, the same keys and colours as the Windows app's
+     src/AgentLine/Themes/Light.xaml (made from it; keep the two the same). Every colour the Linux
+     app uses comes from here by key (Palette.cs reads it), for the hover panel, the settings,
+     the tray icon and the panel widget alike. The see-through and neutral keys are unused on
+     Linux, kept so the files match. -->
+<!-- The palette used while Windows' taskbar is light. Same keys and roles as Dark.xaml.
+     A warm off-white box, a touch lighter than the light taskbar, like its own buttons.
+     The accent, working colours and amber are a shade darker than in Dark.xaml so they still read on a light
+     background (contrast about the same as the dark palette's). -->
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <SolidColorBrush x:Key="BoxBrush" Color="#f9f9f7"/>
+    <SolidColorBrush x:Key="DividerBrush" Color="#d7d7d4"/>
+    <SolidColorBrush x:Key="HoverBrush" Color="#e1e1de"/>
+    <SolidColorBrush x:Key="RaisedBrush" Color="#e7e7e4"/>
+    <SolidColorBrush x:Key="TileBrush" Color="#dcdcd9"/>
+    <SolidColorBrush x:Key="BoxEdgeBrush" Color="#dcdcd9"/>      <!-- faint edge round the widget, so it holds its shape on the light taskbar -->
+    <SolidColorBrush x:Key="SeeThroughBrush" Color="#0F000000"/>     <!-- see-through widget: a faint wash over the taskbar, like Windows' own highlights -->
+    <SolidColorBrush x:Key="SeeThroughTileBrush" Color="#12000000"/> <!-- see-through widget's logo tile: drawn over the wash, a step stronger -->
+    <SolidColorBrush x:Key="SeeThroughEdgeBrush" Color="#1A000000"/>  <!-- see-through widget's edge: see-through edge, so it takes on the taskbar's tint -->
+    <SolidColorBrush x:Key="PrimaryTextBrush" Color="#1f1e1d"/>
+    <SolidColorBrush x:Key="SecondaryTextBrush" Color="#5d5d5a"/>
+    <SolidColorBrush x:Key="AccentBrush" Color="#6650c9"/>
+    <SolidColorBrush x:Key="ClaudeCodeWorkingBrush" Color="#c15f3c"/>
+    <SolidColorBrush x:Key="CodexWorkingBrush" Color="#3b5bdb"/>
+    <SolidColorBrush x:Key="NeedsYouBrush" Color="#9a6212"/>
+    <SolidColorBrush x:Key="AlertBrush" Color="#b3203a"/>          <!-- crimson: settings banner when the widget is hidden -->
+    <SolidColorBrush x:Key="IdleBrush" Color="#7f7f7c"/>
+
+    <!-- The same greys without the warm tint, used while the widget is see-through (Theme.cs):
+         next to the taskbar's own tinted material, warm greys read as cream. -->
+    <SolidColorBrush x:Key="NeutralBoxBrush" Color="#f9f9f9"/>
+    <SolidColorBrush x:Key="NeutralRaisedBrush" Color="#e7e7e7"/>
+    <SolidColorBrush x:Key="NeutralHoverBrush" Color="#e1e1e1"/>
+    <SolidColorBrush x:Key="NeutralDividerBrush" Color="#d7d7d7"/>
+    <SolidColorBrush x:Key="NeutralPrimaryTextBrush" Color="#1e1e1e"/>
+    <SolidColorBrush x:Key="NeutralSecondaryTextBrush" Color="#5d5d5d"/>
+    <SolidColorBrush x:Key="NeutralIdleBrush" Color="#7f7f7f"/>
+</ResourceDictionary>

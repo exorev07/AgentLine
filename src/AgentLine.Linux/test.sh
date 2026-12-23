@@ -17,7 +17,7 @@
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../.." && pwd)
-export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
+export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1 AVALONIA_TELEMETRY_OPTOUT=1
 dotnet=${DOTNET:-dotnet}
 # The app is built framework-dependent: it needs to find the runtime, also a user-local one.
 if [ -z "${DOTNET_ROOT:-}" ] && command -v "$dotnet" > /dev/null 2>&1; then
@@ -51,11 +51,22 @@ check() {
     if "$@"; then pass "$name"; else fail "$name"; fi
 }
 eq() { [ "$1" = "$2" ]; }
+ne() { [ "$1" != "$2" ]; }
+has_text() { case "$1" in *"$2"*) return 0 ;; esac; return 1; }
+is_between() { [ "$1" -ge "$2" ] && [ "$1" -le "$3" ]; }
+
+# xfconf-query and xfce4-panel are stand-ins from here on: a real panel is never changed.
+mkdir -p "$tmp/bin" "$tmp/panel-plugins"
+ln -s "$here/test-xfconf-query.py" "$tmp/bin/xfconf-query"
+ln -s "$here/test-xfconf-query.py" "$tmp/bin/xfce4-panel"
+touch "$tmp/panel-plugins/libgenmon.so"
+export PATH="$tmp/bin:$PATH" FAKE_XFCONF="$tmp/xfconf.json" AGENTLINE_PANEL_PLUGINS="$tmp/panel-plugins"
 
 # Runs the app with HOME set to $home, which must be inside this test's temporary folder.
 app() {
     case "$home" in "$tmp"/*) ;; *) echo "refusing to run with HOME=$home"; exit 1 ;; esac
-    env -u XDG_DATA_HOME -u CODEX_HOME HOME="$home" \
+    # Every XDG folder from the temporary HOME (CI runners set XDG_CONFIG_HOME and the like).
+    env -u XDG_DATA_HOME -u XDG_CONFIG_HOME -u XDG_CACHE_HOME -u CODEX_HOME HOME="$home" \
         AGENTLINE_STATE_DIR="${app_state:-$home/.local/share/AgentLine/state}" "$app_bin" "$@"
 }
 
@@ -304,7 +315,7 @@ zstart=$(app process-check "$zombie")
 check 'a zombie (ended, not yet reaped) does not count as running' eq "$(app process-check "$zombie" "$zstart")" 'not running'
 kill $zparent 2> /dev/null
 wait $zparent 2> /dev/null
-rm -f "$state"/*
+rm -f "${state:?}"/*
 
 echo 'AgentLine on Linux: status --json'
 
@@ -359,11 +370,181 @@ mkdir -p "$home/.local/share/AgentLine"
 printf '{"show_ready_sessions": false, "quiet_after_minutes": 30}' > "$home/.local/share/AgentLine/settings.json"
 app status --json > "$tmp/status2.json"
 check 'status: settings followed (no Ready sessions; quiet after 30 min)' eq "$(py "$tmp/status2.json" '",".join(s["session_id"] + ":" + s["state"] for s in j["sessions"])')" a:needs_you,b:working,c:working,h:idle,d:idle
-rm -f "$state"/*
+rm -f "${state:?}"/*
 app status --json > "$tmp/status3.json"
 check 'status: no sessions' is_true "$tmp/status3.json" 'j["text"] == "" and j["class"] == "none" and j["sessions"] == []'
 check 'status: no sessions, plain: no output' eq "$(app status)" ''
 app_state=
+
+echo 'AgentLine on Linux: the panel widget (status --genmon)'
+
+home="$tmp/home genmon"
+mkdir -p "$home/.local/share/AgentLine"
+dark='{"theme": "dark"}'   # a temporary HOME has no desktop theme to follow (that gives light)
+printf '%s' "$dark" > "$home/.local/share/AgentLine/settings.json"
+app_state=$state
+fakes() {
+    python3 - "$state" "$1" << 'EOF'
+import datetime, json, sys
+now = datetime.datetime.now(datetime.timezone.utc)
+t = lambda s: (now - datetime.timedelta(seconds=s)).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
+base = {"version": 1, "session_started_at": t(600), "mode": "", "turn_tool_calls": 2, "turn_files": []}
+json.dump(dict(base, agent="claude-code", session_id="g1", state="idle", action=sys.argv[2],
+               project="weather-cli", model="claude-opus-5-5", cwd="/work/weather-cli",
+               turn_started_at=t(900), updated_at=t(600)), open(sys.argv[1] + "/g1.json", "w"))
+json.dump(dict(base, agent="codex", session_id="g2", state="idle", action="Done", project="api",
+               model="gpt-6.3-astra", cwd="/work/api", turn_started_at=t(1200), updated_at=t(900)), open(sys.argv[1] + "/g2.json", "w"))
+EOF
+}
+# The PNG's width and height, from its header (no image library needed).
+png_size() { python3 -c 'import struct, sys; d = open(sys.argv[1], "rb").read(24); print("%dx%d" % struct.unpack(">II", d[16:24]))' "$1"; }
+img_of() { printf '%s' "$1" | sed -n 's|^<img>\(.*\)</img>.*|\1|p'; }
+
+fakes 'Stopped <after> & more'
+out=$(app status --genmon)
+png=$(img_of "$out")
+check 'genmon: the widget is one picture (a PNG)' eq "$(test -f "$png" && head -c 4 "$png" | tail -c 3)" PNG
+check 'genmon: no text and no second button (no <txt>, no <txtclick>)' eq "$(printf '%s' "$out" | grep -cE '<txt>|<txtclick>')" 0
+check 'genmon: as high as the panel, less a pixel each side (32 px panel)' eq "$(png_size "$png" | cut -dx -f2)" 30
+check 'genmon: as wide as the Windows widget (220 to 270)' is_between "$(png_size "$png" | cut -dx -f1)" 220 270
+check 'genmon: a click opens the hover panel' eq "$(printf '%s' "$out" | grep -c '<click>.*flyout</click>')" 1
+check 'genmon: a tooltip with the details and the other session, escaped' has_text "$out" "Stopped &lt;after&gt; &amp; more"
+check 'genmon: the tooltip lists the other session' has_text "$out" "Codex: Done"
+check 'genmon: the same content reuses its picture' eq "$(img_of "$(app status --genmon)")" "$png"
+fakes 'Stopped later'
+png2=$(img_of "$(app status --genmon)")
+check 'genmon: new content, a picture with a new name' ne "$png2" "$png"
+for a in one two three four five; do fakes "Stopped $a"; app status --genmon > /dev/null; done
+check 'genmon: old pictures are deleted (three kept)' eq "$(ls "$home/.cache/AgentLine" | grep -c '^widget-')" 3
+printf '{"theme": "dark", "widget_size": "logo_only"}' > "$home/.local/share/AgentLine/settings.json"
+check 'genmon: logo only, a square picture' eq "$(png_size "$(img_of "$(app status --genmon)")")" 30x30
+printf '{"theme": "light"}' > "$home/.local/share/AgentLine/settings.json"
+check 'genmon: the light palette gives another picture' ne "$(img_of "$(app status --genmon)")" "$(printf '%s' "$dark" > "$home/.local/share/AgentLine/settings.json"; img_of "$(app status --genmon)")"
+printf '{"show_widget": false}' > "$home/.local/share/AgentLine/settings.json"
+check 'genmon: "Show the widget" off shows nothing' eq "$(app status --genmon)" '<txt></txt>'
+printf '%s' "$dark" > "$home/.local/share/AgentLine/settings.json"
+mkdir -p "$home/.config/xfce4/xfconf/xfce-perchannel-xml"
+cat > "$home/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml" << 'EOF'
+<?xml version="1.0" encoding="UTF-8"?>
+<channel name="xfce4-panel" version="1.0">
+  <property name="panels" type="array">
+    <value type="int" value="1"/>
+    <property name="panel-1" type="empty">
+      <property name="size" type="uint" value="24"/>
+      <property name="plugin-ids" type="array"><value type="int" value="7"/></property>
+    </property>
+  </property>
+  <property name="plugins" type="empty"><property name="plugin-7" type="string" value="genmon"/></property>
+</channel>
+EOF
+check 'genmon: the panel height read from its settings (24 px panel)' eq "$(png_size "$(img_of "$(app status --genmon)")" | cut -dx -f2)" 22
+rm -f "${state:?}"/*
+check 'genmon: no session, nothing shown' eq "$(app status --genmon)" '<txt></txt>'
+app_state=
+
+echo 'AgentLine on Linux: notifications'
+
+home="$tmp/home notifications"
+mkdir -p "$home"
+check 'notification: escaped for a service that reads markup' \
+    eq "$(app notification-body 'Running a && b <in> "c.txt" &lt;' actions body body-markup)" 'Running a &amp;&amp; b &lt;in&gt; "c.txt" &amp;lt;'
+check 'notification: as it is for one that does not' eq "$(app notification-body 'Running a && b <in>' actions body)" 'Running a && b <in>'
+
+echo 'AgentLine on Linux: panel-widget add and remove'
+
+home="$tmp/home panel"
+mkdir -p "$home/.config/xfce4/panel"
+# Two panels, the tray on the first one, and somebody else's Generic Monitor (plugin 5).
+cat > "$FAKE_XFCONF" << 'EOF'
+{"/panels": [1, 2], "/panels/panel-1/plugin-ids": [1, 2, 3], "/panels/panel-2/plugin-ids": [4, 5],
+ "/plugins/plugin-1": "tasklist", "/plugins/plugin-2": "systray", "/plugins/plugin-3": "clock",
+ "/plugins/plugin-3/digital-time-format": "%H:%M", "/plugins/plugin-4": "launcher",
+ "/plugins/plugin-5": "genmon", "/plugins/plugin-5/command": "uptime", "/plugins/plugin-5/update-period": 5000}
+EOF
+same_json() { python3 -c 'import json, sys; a, b = (json.load(open(f)) for f in sys.argv[1:]); sys.exit(a != b)' "$1" "$2"; }
+cp "$FAKE_XFCONF" "$tmp/xfconf-before.json"
+rc=$home/.config/xfce4/panel/genmon-6.rc
+app panel-widget add > /dev/null
+check 'panel: add: exit code 0' eq $? 0
+check 'panel: add: just left of the tray' is_true "$FAKE_XFCONF" 'j["/panels/panel-1/plugin-ids"] == [1, 6, 2, 3] and j["/panels/panel-2/plugin-ids"] == [4, 5]'
+check 'panel: add: the settings in the rc file (genmon up to 4.1)' \
+    eq "$(grep -cE '^(Command=.*agentline.* status --genmon|UseLabel=0|Text=|UpdatePeriod=1000|Font=Sans 10)$' "$rc")" 5
+check 'panel: add: the same in xfconf (genmon 4.2 and later), with its types' \
+    eq "$(py "$FAKE_XFCONF" '{p[18:]: v for p, v in sorted(j.items()) if p.startswith("/plugins/plugin-6/") and p[18:] != "command"}')" \
+    '{"enable-single-row": true, "font": "Sans 10", "text": "", "update-period": 1000, "use-label": false}'
+check 'panel: add: the same command in both' eq "$(py "$FAKE_XFCONF" '"Command=" + j["/plugins/plugin-6/command"]')" "$(grep '^Command=' "$rc")"
+cp "$FAKE_XFCONF" "$tmp/xfconf-added.json"
+check 'panel: add again: already there' eq "$(app panel-widget add)" 'The widget is already in the panel.'
+mv "$rc" "$tmp/kept.rc"
+check 'panel: known by its command in xfconf alone' eq "$(app panel-widget add)" 'The widget is already in the panel.'
+app panel-widget remove > /dev/null
+check 'panel: remove, no rc file: the panel as it was' same_json "$FAKE_XFCONF" "$tmp/xfconf-before.json"
+cp "$tmp/xfconf-added.json" "$FAKE_XFCONF"
+xfconf-query -c xfce4-panel -p /plugins/plugin-6/command -r
+cp "$tmp/kept.rc" "$rc"
+check 'panel: known by its rc file alone' eq "$(app panel-widget add)" 'The widget is already in the panel.'
+app panel-widget remove > /dev/null
+check 'panel: remove: the panel as it was, the rc file gone' \
+    eq "$(same_json "$FAKE_XFCONF" "$tmp/xfconf-before.json" && echo same)$(test -e "$rc" && echo rc)" same
+# The plugin writes its settings once more as it quits: here a process named like it does so a
+# little after the panel was told to restart. What it writes must not stay.
+cp "$tmp/xfconf-added.json" "$FAKE_XFCONF"
+cp "$tmp/kept.rc" "$rc"
+bash -c 'sleep 1.5; cp "$2" "$3"; xfconf-query -c xfce4-panel -p /plugins/plugin-6/text -n -t string -s ""' \
+    /x/libgenmon.so 6 "$tmp/kept.rc" "$rc" &
+app panel-widget remove > /dev/null
+wait $!
+check 'panel: remove: nothing left by the plugin as it quits' \
+    eq "$(same_json "$FAKE_XFCONF" "$tmp/xfconf-before.json" && echo same)$(test -e "$rc" && echo rc)" same
+# Moved to the other panel by hand, in both lists, and alone in a third panel.
+cat > "$FAKE_XFCONF" << 'EOF'
+{"/panels": [1, 2, 3], "/panels/panel-1/plugin-ids": [1, 6, 2], "/panels/panel-2/plugin-ids": [6, 4], "/panels/panel-3/plugin-ids": [6],
+ "/plugins/plugin-1": "tasklist", "/plugins/plugin-2": "systray", "/plugins/plugin-4": "launcher",
+ "/plugins/plugin-6": "genmon", "/plugins/plugin-6/command": "/x/agentline status --genmon", "/plugins/plugin-6/update-period": 1000}
+EOF
+app panel-widget remove > /dev/null
+check 'panel: remove: taken out of every panel' eq "$(py "$FAKE_XFCONF" j)" \
+    '{"/panels": [1, 2, 3], "/panels/panel-1/plugin-ids": [1, 2], "/panels/panel-2/plugin-ids": [4], "/plugins/plugin-1": "tasklist", "/plugins/plugin-2": "systray", "/plugins/plugin-4": "launcher"}'
+check 'panel: remove again: not there' eq "$(app panel-widget remove)" "The widget isn't in the panel."
+
+echo 'AgentLine on Linux: the tray icon setting and the applications menu entry'
+
+home="$tmp/home tray"
+mkdir -p "$home/.local/share/AgentLine"
+printf '{"show_tray_icon": true, "tray_click": "show_hide_widget"}' > "$home/.local/share/AgentLine/settings.json"
+check 'tray: the Linux-only setting is read with the shared ones (no error)' eq "$(app status --json > /dev/null; echo $?)" 0
+app --app-menu-entry on
+entry=$home/.local/share/applications/agentline.desktop
+check 'menu entry: opens the settings' eq "$(grep -c '^Exec=.*agentline.* settings$' "$entry")$(grep -c '^Name=AgentLine$' "$entry")" 11
+app --app-menu-entry off
+check 'menu entry: off removes it' test ! -e "$entry"
+
+echo 'AgentLine on Linux: start at login'
+
+home="$tmp/home autostart"
+mkdir -p "$home"
+app --start-at-login on
+desktop=$home/.config/autostart/agentline.desktop
+check 'autostart: on writes the XDG entry' eq "$(grep -c '^Exec=.*agentline' "$desktop")$(grep -c '^Hidden=false$' "$desktop")" 11
+app --start-at-login off
+check 'autostart: off keeps the entry, marked Hidden' eq "$(grep -c '^Hidden=true$' "$desktop")$(grep -c '^X-GNOME-Autostart-enabled=false$' "$desktop")" 11
+check 'autostart: anything else is refused' eq "$(app --start-at-login maybe 2> /dev/null; echo $?)" 2
+
+echo 'AgentLine on Linux: bringing a session to the front (a made-up window list)'
+
+home="$tmp/home focus"
+mkdir -p "$home"
+sleep 30 &
+child=$!
+# This shell owns a window, the child doesn't: the child's window is this shell's.
+export AGENTLINE_FAKE_WINDOWS="0x1a00001:1:Desktop;0x3c00004:$$:Terminal - weather-cli;0x2e00007:99999999:Another app"
+check 'focus: the nearest process above with a window' eq "$(app focus $child --dry-run)" "window 0x3c00004 (process $$): Terminal - weather-cli"
+check 'focus: a window of its own wins' eq "$(app focus $$ --dry-run)" "window 0x3c00004 (process $$): Terminal - weather-cli"
+export AGENTLINE_FAKE_WINDOWS="0x1a00001:999999:Desktop"
+check 'focus: no window anywhere above: says so, exit 1' eq "$(app focus $child --dry-run; echo $?)" "$(printf 'no window\n1')"
+unset AGENTLINE_FAKE_WINDOWS
+kill $child 2> /dev/null
+wait $child 2> /dev/null
 
 echo 'AgentLine on Linux: a clock step'
 

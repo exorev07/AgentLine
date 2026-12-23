@@ -5,10 +5,14 @@
 #   1. Builds the hook (hooks/linux: the .NET 10 SDK compiles it ahead of time to one native
 #      file) and copies it to ~/.local/share/AgentLine/agentline-hook ($XDG_DATA_HOME/AgentLine
 #      when that is set), so the hooks keep working even if this repo is moved or deleted.
-#   2. Publishes the agentline command (src/AgentLine.Linux) to ~/.local/share/AgentLine/app/
-#      and, when ~/.local/bin exists, puts an agentline launcher there. agentline runs on the
-#      .NET 10 runtime, which comes with the SDK that builds it; the launcher points at that
-#      runtime. (The hook needs no runtime.)
+#   2. Publishes the app (src/AgentLine.Linux) to ~/.local/share/AgentLine/app/ and, when
+#      ~/.local/bin exists, puts an agentline launcher there. The app runs on the .NET 10
+#      runtime, which comes with the SDK that builds it; the launcher points at that runtime.
+#      (The hook needs no runtime.) Its font for the panel widget, JetBrains Mono, goes to
+#      ~/.local/share/fonts/AgentLine/. It starts at login (~/.config/autostart/agentline.desktop;
+#      a reinstall keeps it off if you turned it off) and is started at the end, taking over
+#      from one already running. An "AgentLine" entry in the applications menu opens its
+#      settings (~/.local/share/applications/agentline.desktop).
 #   3. Adds AgentLine's hook entries to ~/.claude/settings.json and, when Codex is installed
 #      (CODEX_HOME or ~/.codex exists), to ~/.codex/hooks.json, leaving every other setting
 #      and every other hook as it is. The app does this (agentline --install-hooks, see
@@ -17,13 +21,16 @@
 #      AgentLine's hooks are already in place it is left alone. A settings file that is a
 #      symlink stays one. Codex asks once to trust the new hooks: choose Trust all.
 #
-# There is no window yet, so nothing is set to start at login.
+# The widget in the XFCE panel is a Generic Monitor plugin: `agentline panel-widget add` puts
+# it there (this script doesn't change the panel, it says how).
 # It shows what it will change and asks before writing.
 # Running it again is safe: old AgentLine entries are replaced, never duplicated.
 #
 # Options:
-#   --uninstall              Remove AgentLine's hook entries, the agentline launcher and the
-#                            whole AgentLine folder (hook, app, settings and session state).
+#   --uninstall              Close AgentLine, remove its hook entries, its login entry, the
+#                            agentline launcher, its widget from the panel, its font, its
+#                            pictures in ~/.cache/AgentLine and the whole AgentLine folder
+#                            (hook, app, settings and session state).
 #                            The .agentline-backup-* copies next to the settings files are kept.
 #   -y, --yes                Don't ask for confirmation.
 #   --settings-path FILE     Claude Code settings file to edit. Defaults to
@@ -67,6 +74,15 @@ app_dir=$install_dir/app
 app_exe=$app_dir/agentline
 bin_dir=$HOME/.local/bin
 launcher=$bin_dir/agentline
+config_home=$HOME/.config
+case ${XDG_CONFIG_HOME:-} in /*) config_home=$XDG_CONFIG_HOME ;; esac
+autostart_file=$config_home/autostart/agentline.desktop
+font_dir=$data_home/fonts/AgentLine
+# The pictures the app draws (the widget, the logos): Logos.cs, CacheFolder.
+cache_home=$HOME/.cache
+case ${XDG_CACHE_HOME:-} in /*) cache_home=$XDG_CACHE_HOME ;; esac
+cache_dir=$cache_home/AgentLine
+app_menu_file=$data_home/applications/agentline.desktop
 # The launcher's second line; how this script knows a launcher is its own.
 launcher_mark='# AgentLine launcher, made by install.sh (./install.sh --uninstall removes it).'
 
@@ -101,6 +117,16 @@ hook_setup() {
 
 launcher_is_ours() { [ -f "$launcher" ] && grep -qxF "$launcher_mark" "$launcher"; }
 
+# Whether the widget is in the panel: a Generic Monitor with our command, in its rc file (genmon
+# up to 4.1) or in xfconf (from 4.2). The same rule as PanelWidget.cs.
+panel_widget_there() {
+    grep -lsE 'agentline.*status --genmon' "$config_home"/xfce4/panel/genmon-*.rc > /dev/null 2>&1 && return 0
+    command -v xfconf-query > /dev/null 2>&1 || return 1
+    # No grep -q: it stops reading early, which pipefail would count as a failure.
+    xfconf-query -c xfce4-panel -lv 2> /dev/null \
+        | grep -E '^/plugins/plugin-[0-9]+/command .*agentline.*status --genmon' > /dev/null
+}
+
 # A path as one shell word: in single quotes, each ' written as '\''.
 quoted() { printf "'%s'" "${1//\'/\'\\\'\'}"; }
 
@@ -118,13 +144,23 @@ if [ $uninstall -eq 1 ]; then
     for f in "$settings_path" "$codex_hooks_path"; do
         if [ -f "$f" ] && grep -qF agentline-hook "$f"; then hooks_there=1; fi
     done
-    if [ ! -e "$install_dir" ] && ! launcher_is_ours && [ $hooks_there -eq 0 ]; then
+    panel_widget=0
+    if panel_widget_there; then panel_widget=1; fi
+    if [ ! -e "$install_dir" ] && ! launcher_is_ours && [ $hooks_there -eq 0 ] \
+        && [ ! -e "$autostart_file" ] && [ ! -e "$font_dir" ] && [ ! -e "$app_menu_file" ] \
+        && [ ! -e "$cache_dir" ] && [ $panel_widget -eq 0 ]; then
         echo 'AgentLine is not installed here; nothing to do.'
         exit 0
     fi
 
     echo 'AgentLine uninstall'
+    echo '  Close AgentLine if it is running'
     echo "  Remove AgentLine's hooks from: $(hook_files remove) (backed up first)"
+    if [ -e "$autostart_file" ]; then echo "  Remove the login entry:        $autostart_file"; fi
+    if [ -e "$app_menu_file" ]; then echo "  Remove the menu entry:         $app_menu_file"; fi
+    if [ $panel_widget -eq 1 ]; then echo '  Remove the widget from the panel'; fi
+    if [ -e "$font_dir" ]; then echo "  Remove the font:               $font_dir"; fi
+    if [ -e "$cache_dir" ]; then echo "  Remove its cached pictures:    $cache_dir"; fi
     if launcher_is_ours; then echo "  Remove the command:            $launcher"; fi
     echo "  Folder to delete:              $install_dir (app, hook, settings and session state)"
     echo "  Kept:                          the .agentline-backup-* copies next to the settings files"
@@ -133,6 +169,19 @@ if [ $uninstall -eq 1 ]; then
     # The runtime the app was built with (written at install); else whatever dotnet is around.
     dotnet_root=${DOTNET_ROOT:-}
     if [ -f "$app_dir/dotnet-root" ]; then dotnet_root=$(cat "$app_dir/dotnet-root"); fi
+    so_far='AgentLine was closed if it was running'   # what is done, should a later step fail
+    if [ -x "$app_exe" ]; then
+        DOTNET_ROOT=$dotnet_root "$app_exe" --exit || true
+        if [ $panel_widget -eq 1 ]; then
+            if DOTNET_ROOT=$dotnet_root "$app_exe" panel-widget remove; then
+                so_far="$so_far and its widget was taken out of the panel"
+                panel_widget=0
+            fi
+        fi
+    fi
+    if [ $panel_widget -eq 1 ]; then
+        echo "Warning: the widget is still in the panel: remove it there by hand (right-click it)." >&2
+    fi
     if [ ! -x "$app_exe" ]; then
         if [ $hooks_there -eq 1 ]; then
             echo "Warning: the app isn't at $app_exe, so its hooks were not removed: delete the entries naming agentline-hook from $(hook_files remove) by hand." >&2
@@ -142,10 +191,12 @@ if [ $uninstall -eq 1 ]; then
         if hook_setup "$app_exe" remove; then
             echo "Removed the hooks from $files (if any were there)."
         else
-            die "Could not remove the hooks from $files (reason in $install_dir/error.log). Nothing else was removed."
+            die "Could not remove all the hooks from $files (reason in $install_dir/error.log). $so_far; the rest of AgentLine is still installed. Fix that and run this again."
         fi
     fi
     if launcher_is_ours; then rm -f -- "$launcher"; fi
+    rm -f -- "$autostart_file" "$app_menu_file"
+    rm -rf -- "$font_dir" "$cache_dir"
     rm -rf -- "$install_dir"
     echo 'Done. Restart any running Claude Code or Codex sessions.'
     exit 0
@@ -184,17 +235,29 @@ else
     make_launcher=1
     echo "  Command:                $launcher"
 fi
-echo "  The agentline command runs on the .NET 10 runtime in $dotnet_root"
+echo "  Font for the widget:    $font_dir"
+if [ -e "$autostart_file" ]; then
+    echo "  Start at login:         $autostart_file (kept as it is set)"
+else
+    echo "  Start at login:         $autostart_file"
+fi
+echo "  Applications menu:      $app_menu_file (opens the settings)"
+if [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then echo '  Then start AgentLine (closing one already running)'; fi
+echo "  The app runs on the .NET 10 runtime in $dotnet_root"
 echo '  (part of the SDK that builds it; keep it installed). The hook needs no runtime.'
 echo ''
 if ! confirm 'Go ahead?'; then echo 'Nothing changed.'; exit 1; fi
+
+# Avalonia's build step sends its makers usage data unless told not to.
+export AVALONIA_TELEMETRY_OPTOUT=1
 
 # Build first, into a temporary folder, so a failed build changes nothing.
 staging=$(mktemp -d "${TMPDIR:-/tmp}/agentline-publish-XXXXXX")
 trap 'rm -rf -- "$staging"' EXIT
 echo 'Building the app...'
-# BaseOutputPath moves the build's bin folder into the temporary folder too.
-"$dotnet" publish "$here/src/AgentLine.Linux" -c Release -o "$staging/app" \
+# BaseOutputPath moves the build's bin folder into the temporary folder too. For this machine's
+# architecture only: without -r the app carries every platform's native libraries (563 MB, not 24).
+"$dotnet" publish "$here/src/AgentLine.Linux" -c Release -r "$rid" --self-contained false -o "$staging/app" \
     "-p:BaseOutputPath=$staging/bin/app" --nologo -v quiet \
     || die "dotnet publish failed (exit code $?). Nothing was installed."
 echo 'Building the hook...'
@@ -223,16 +286,49 @@ if [ $make_launcher -eq 1 ]; then
         echo '#!/bin/sh'
         echo "$launcher_mark"
         echo "# Runs agentline from $app_dir on the .NET runtime it was built with."
+        echo '# The panel widget asks for "status --genmon" every second. While AgentLine runs it'
+        echo '# keeps the answer ready (in memory, $XDG_RUNTIME_DIR), so print that. With no fresh'
+        echo '# answer AgentLine is not running: show nothing. Neither starts .NET. In a terminal'
+        echo '# the command always runs.'
+        echo 'if [ "$#" -eq 2 ] && [ "$1" = status ] && [ "$2" = --genmon ] && [ -n "${XDG_RUNTIME_DIR:-}" ] && [ ! -t 1 ]; then'
+        echo '    f=$XDG_RUNTIME_DIR/agentline/genmon.txt'
+        echo '    if [ -n "$(find "$f" -newermt "3 seconds ago" 2> /dev/null)" ]; then cat "$f"; else echo "<txt></txt>"; fi'
+        echo '    exit 0'
+        echo 'fi'
         echo "DOTNET_ROOT=$(quoted "$dotnet_root") exec $(quoted "$app_exe") \"\$@\""
     } > "$launcher.new"
     chmod 755 "$launcher.new"
     mv -f "$launcher.new" "$launcher"
 fi
 
+mkdir -p "$font_dir"
+cp "$here/src/AgentLine/Assets/Fonts/JetBrainsMono-Regular.ttf" "$here/src/AgentLine/Assets/Licenses/JetBrainsMono-OFL.txt" "$font_dir/"
+if command -v fc-cache > /dev/null 2>&1; then fc-cache "$font_dir" > /dev/null 2>&1 || true; fi
+
+# On unless it was turned off before (the entry says Hidden=true): a reinstall keeps the choice.
+login=on
+if [ -f "$autostart_file" ] && grep -qx 'Hidden=true' "$autostart_file"; then login=off; fi
+DOTNET_ROOT=$dotnet_root "$app_exe" --start-at-login $login
+
+# The applications menu's entry (opens the settings), with AgentLine's logo.
+cp "$here/src/AgentLine/Assets/Icons/logo.svg" "$install_dir/agentline.svg"
+DOTNET_ROOT=$dotnet_root "$app_exe" --app-menu-entry on
+
+started=0
+if [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
+    # Detached from this terminal; a running AgentLine hands over to it.
+    DOTNET_ROOT=$dotnet_root setsid "$app_exe" > /dev/null 2>&1 < /dev/null &
+    started=1
+fi
+
 echo 'Installed AgentLine.'
+if [ $started -eq 1 ]; then echo 'Started AgentLine. It starts at login (turn that off in its menu or settings).'; fi
 echo 'New Claude Code and Codex sessions will pick up the hooks (restart running ones).'
 if codex_applies install; then echo 'Codex asks once to trust the new hooks: choose Trust all.'; fi
 echo "State files appear in: $install_dir/state"
+if [ -n "${XDG_CURRENT_DESKTOP:-}" ] && [[ ${XDG_CURRENT_DESKTOP} == *XFCE* ]]; then
+    echo 'To show the widget in the panel (with xfce4-genmon-plugin): agentline panel-widget add'
+fi
 if [ $make_launcher -eq 1 ]; then
     echo 'Try: agentline status   (agentline status --json for Waybar)'
 else

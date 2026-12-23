@@ -63,7 +63,7 @@ The Linux side (experimental) needs the .NET 10 SDK, clang or gcc, and python3 f
 
 ```sh
 hooks/linux/test-hook.sh             # builds the hook, then tests it
-src/AgentLine.Linux/test.sh          # builds the agentline command and the hook, then tests
+src/AgentLine.Linux/test.sh          # builds the app and the hook, then tests
 src/AgentLine.Linux/test-install.sh  # install.sh from start to finish, in a temporary home folder
 ```
 

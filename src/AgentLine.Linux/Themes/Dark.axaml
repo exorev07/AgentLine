@@ -1,0 +1,39 @@
+<!-- AgentLine on Linux: the dark palette, the same keys and colours as the Windows app's
+     src/AgentLine/Themes/Dark.xaml (made from it; keep the two the same). Every colour the Linux
+     app uses comes from here by key (Palette.cs reads it), for the hover panel, the settings,
+     the tray icon and the panel widget alike. The see-through and neutral keys are unused on
+     Linux, kept so the files match. -->
+<!-- The palette used while Windows' taskbar is dark (Settings > Personalization > Colors >
+     "Choose your mode"). Light.xaml has the same keys. Theme.cs swaps between the two, and
+     every colour in the app refers to these keys with DynamicResource, so a swap redraws
+     the box and flyout at once. -->
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <SolidColorBrush x:Key="BoxBrush" Color="#262624"/>            <!-- box and flyout fill -->
+    <SolidColorBrush x:Key="DividerBrush" Color="#3a3a37"/>        <!-- +N divider, flyout border -->
+    <SolidColorBrush x:Key="HoverBrush" Color="#30302e"/>          <!-- flyout row under the mouse -->
+    <SolidColorBrush x:Key="RaisedBrush" Color="#2d2d2b"/>         <!-- hover panel's top block, just below the hover colour -->
+    <SolidColorBrush x:Key="TileBrush" Color="#2c2c2a"/>           <!-- the logo's tile on the widget, just above the box -->
+    <SolidColorBrush x:Key="BoxEdgeBrush" Color="Transparent"/>    <!-- no edge on dark: the box already stands out from the taskbar -->
+    <SolidColorBrush x:Key="SeeThroughBrush" Color="#0DFFFFFF"/>     <!-- see-through widget: a faint wash over the taskbar, like Windows' own highlights -->
+    <SolidColorBrush x:Key="SeeThroughTileBrush" Color="#0AFFFFFF"/> <!-- see-through widget's logo tile: drawn over the wash, a step stronger -->
+    <SolidColorBrush x:Key="SeeThroughEdgeBrush" Color="Transparent"/>  <!-- see-through widget's edge: no edge on dark -->
+    <SolidColorBrush x:Key="PrimaryTextBrush" Color="#e8e6e1"/>    <!-- the action -->
+    <SolidColorBrush x:Key="SecondaryTextBrush" Color="#8f8d87"/>  <!-- project, model, time, +N -->
+    <SolidColorBrush x:Key="AccentBrush" Color="#b3a4f2"/>         <!-- AgentLine's own accent, lavender: settings, menu title, (i) notes -->
+    <SolidColorBrush x:Key="ClaudeCodeWorkingBrush" Color="#d97757"/>  <!-- logo while working: each agent in its own colour (Agents.cs) -->
+    <SolidColorBrush x:Key="CodexWorkingBrush" Color="#7a9dff"/>   <!-- periwinkle, the middle of Codex's own icon gradient -->
+    <SolidColorBrush x:Key="NeedsYouBrush" Color="#e5a54b"/>       <!-- logo and action when it needs you -->
+    <SolidColorBrush x:Key="AlertBrush" Color="#e04a61"/>          <!-- crimson: settings banner when the widget is hidden -->
+    <SolidColorBrush x:Key="IdleBrush" Color="#6b6a66"/>           <!-- logo when idle, the "|" -->
+
+    <!-- The same greys without the warm tint, used while the widget is see-through (Theme.cs):
+         next to the taskbar's own tinted material, warm greys read as cream. -->
+    <SolidColorBrush x:Key="NeutralBoxBrush" Color="#262626"/>
+    <SolidColorBrush x:Key="NeutralRaisedBrush" Color="#2d2d2d"/>
+    <SolidColorBrush x:Key="NeutralHoverBrush" Color="#303030"/>
+    <SolidColorBrush x:Key="NeutralDividerBrush" Color="#3a3a3a"/>
+    <SolidColorBrush x:Key="NeutralPrimaryTextBrush" Color="#e7e7e7"/>
+    <SolidColorBrush x:Key="NeutralSecondaryTextBrush" Color="#8d8d8d"/>
+    <SolidColorBrush x:Key="NeutralIdleBrush" Color="#6a6a6a"/>
+</ResourceDictionary>

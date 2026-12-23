@@ -378,6 +378,39 @@ check 'a model in SessionStart wins over the kept one' eq "$(val 's["model"]')" 
 check 'kept model removed then too' test ! -e "$carry_file"
 send '"hook_event_name":"SessionEnd","reason":"exit"'
 
+# The clock stepped by an hour since the session's last event: agent_started_at, worked out from
+# the boot time, no longer matches this process, but its start ticks and the boot id do.
+hour_off() {   # hour_off FILE: its agent_started_at an hour later
+    python3 - "$1" << 'EOF'
+import datetime, json, sys
+s = json.load(open(sys.argv[1]))
+t = s["agent_started_at"]
+when = datetime.datetime.strptime(t[:19], "%Y-%m-%dT%H:%M:%S") + datetime.timedelta(hours=1)
+s["agent_started_at"] = when.strftime("%Y-%m-%dT%H:%M:%S") + t[19:]
+json.dump(s, open(sys.argv[1], "w"))
+EOF
+}
+without_ticks() {   # without_ticks FILE: as the hook wrote it before it had the two fields
+    python3 -c 'import json, sys; s = json.load(open(sys.argv[1])); del s["agent_start_ticks"], s["agent_boot_id"]; json.dump(s, open(sys.argv[1], "w"))' "$1"
+}
+send '"hook_event_name":"SessionStart","source":"startup","model":"claude-opus-5-5"'
+hour_off "$file"
+send '"hook_event_name":"SessionEnd","reason":"clear"'
+check '/clear: the kept model names the process by ticks and boot id' \
+    eq "$(head -n 1 "$carry_file" | cut -d: -f1,3)" "ticks:$(cat /proc/sys/kernel/random/boot_id)"
+send '"hook_event_name":"SessionStart","source":"clear"'
+check '/clear after a clock step: model carried over' eq "$(val 's["model"]')" claude-opus-5-5
+without_ticks "$file"
+send '"hook_event_name":"SessionEnd","reason":"clear"'
+check '/clear, a file without ticks: the start time instead' eq "$(head -n 1 "$carry_file")" "$(start_time_of $$)"
+send '"hook_event_name":"SessionStart","source":"clear"'
+check '/clear, a file without ticks: model carried over' eq "$(val 's["model"]')" claude-opus-5-5
+send '"hook_event_name":"SessionEnd","reason":"exit"'
+printf 'ticks:1:%s\nclaude-opus-5-5' "$(cat /proc/sys/kernel/random/boot_id)" > "$carry_file"
+send '"hook_event_name":"SessionStart","source":"startup"'
+check 'kept model with other ticks not used' eq "$(val 's["model"]')" ''
+send '"hook_event_name":"SessionEnd","reason":"exit"'
+
 # A kept model from another process that once had this pid (other start time) is ignored.
 printf '2020-01-01T00:00:00.0000000Z\nclaude-opus-5-5' > "$carry_file"
 send '"hook_event_name":"SessionStart","source":"startup"'
@@ -547,6 +580,24 @@ printf '{"session_id":"second","cwd":"/work/other","hook_event_name":"SessionSta
 check 'codex daemon: a second session takes the terminal nobody has' eq "$(file=$state_dir/codex-second.json val 's["agent_pid"]')" "$b"
 send '"hook_event_name":"Stop","turn_id":"d1"'
 check 'codex daemon: a session keeps its terminal' eq "$(val 's["agent_pid"]')" "$a"
+
+# The clock stepped by an hour (see hour_off): a session still keeps its terminal, though a later
+# one is free, and a terminal another session has is still taken.
+mv "$state_dir/codex-second.json" "$work/second.json"
+hour_off "$file"
+send '"hook_event_name":"PreToolUse","turn_id":"d1","tool_name":"Bash","tool_input":{"command":"ls"}'
+check 'codex daemon: after a clock step a session keeps its terminal' eq "$(val 's["agent_pid"]')" "$a"
+without_ticks "$file"
+send '"hook_event_name":"Stop","turn_id":"d1"'
+check 'codex daemon: a file without ticks keeps it by its start time' eq "$(val 's["agent_pid"]')" "$a"
+mv "$file" "$work/first.json"
+mv "$work/second.json" "$state_dir/codex-second.json"
+hour_off "$state_dir/codex-second.json"
+printf '{"session_id":"third","cwd":"/work/x","hook_event_name":"SessionStart"}' | "$hook" --agent codex
+check 'codex daemon: after a clock step a terminal another session has is not free' \
+    eq "$(file=$state_dir/codex-third.json val 's["agent_pid"]')" "$a"
+rm -f "$state_dir/codex-third.json"
+mv "$work/first.json" "$file"
 
 printf '{"session_id":"third","cwd":"/work/x","hook_event_name":"SessionStart"}' | "$hook" --agent codex
 check 'codex daemon: none free (e.g. /new) -> shares the latest-started terminal' eq "$(file=$state_dir/codex-third.json val 's["agent_pid"]')" "$b"

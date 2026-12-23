@@ -3,7 +3,7 @@
 # program built against an older glibc also runs on newer ones, so the hook built here runs on
 # more systems; the run prints the oldest glibc it needs. Runs on every push and pull request,
 # except those that only change documentation, and when started by hand (Actions tab > Linux >
-# Run workflow). The hook and the agentline command are kept on the run's page as an artifact.
+# Run workflow). The hook and the agentline app are kept on the run's page as an artifact.
 # The Windows build is build.yml.
 
 name: Linux
@@ -35,6 +35,10 @@ concurrency:
 permissions:
   contents: read
 
+# Avalonia's build step sends its makers usage data unless told not to.
+env:
+  AVALONIA_TELEMETRY_OPTOUT: 1
+
 jobs:
   linux:
     runs-on: ubuntu-22.04
@@ -48,7 +52,7 @@ jobs:
       - name: Hook tests
         run: hooks/linux/test-hook.sh
 
-      - name: agentline tests
+      - name: App tests
         run: src/AgentLine.Linux/test.sh
 
       - name: Installer tests
@@ -62,7 +66,7 @@ jobs:
           echo "The hook needs **$floor** or later." >> "$GITHUB_STEP_SUMMARY"
           ldd hooks/linux/bin/agentline-hook
 
-      - name: Gather the hook and agentline
+      - name: Gather the hook and the app
         run: |
           mkdir -p dist
           cp hooks/linux/bin/agentline-hook dist/

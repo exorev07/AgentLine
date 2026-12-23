@@ -1,7 +1,7 @@
 <!--
-  AgentLine on Linux, for now a console program with no window (AssemblyName agentline): it
-  adds or removes the hook entries (HookSetup) and prints the sessions for status bars; see
-  Program.cs for its commands. It compiles the app's portable files from ../AgentLine
+  AgentLine on Linux (AssemblyName agentline): the app, with Avalonia for its windows, and the
+  commands that set up the hooks and print the sessions for status bars and the panel widget;
+  see Program.cs. It compiles the Windows app's portable files from ../AgentLine
   (linked, not copied) with AGENTLINE_LINUX defined; the Windows app never defines it.
   Nothing here uses WPF. Build: dotnet build src/AgentLine.Linux -c Release
 -->
@@ -18,6 +18,9 @@
     <!-- The same version as the Windows app (src/AgentLine/AgentLine.csproj); keep them in step. -->
     <Version>1.6.0</Version>
     <InvariantGlobalization>true</InvariantGlobalization>
+    <!-- The theme files are read as data, not compiled as Avalonia XAML. -->
+    <EnableDefaultAvaloniaItems>false</EnableDefaultAvaloniaItems>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
     <!-- Stack traces in error.log name source files under /_/ rather than the build folder,
          which contains the user name (as the Windows app does). -->
     <PathMap>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/..'))=/_/</PathMap>
@@ -31,6 +34,34 @@
     <Compile Include="../AgentLine/ProcessCheck.cs" Link="Shared/ProcessCheck.cs" />
     <Compile Include="../AgentLine/SessionState.cs" Link="Shared/SessionState.cs" />
     <Compile Include="../AgentLine/Settings.cs" Link="Shared/Settings.cs" />
+    <Compile Include="Gui/*.cs" />
+    <Compile Include="*.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The palettes (the Windows app's keys and colours) and the logos (the Windows app's own
+         files), read as data by Palette.cs and Logos.cs. -->
+    <EmbeddedResource Include="Themes/Dark.axaml" LogicalName="AgentLine.Themes.Dark.axaml" />
+    <EmbeddedResource Include="Themes/Light.axaml" LogicalName="AgentLine.Themes.Light.axaml" />
+    <EmbeddedResource Include="../AgentLine/Assets/ClaudeLogo.xaml" LogicalName="AgentLine.Assets.ClaudeLogo.xaml" />
+    <EmbeddedResource Include="../AgentLine/Assets/OpenAILogo.xaml" LogicalName="AgentLine.Assets.OpenAILogo.xaml" />
+    <!-- JetBrains Mono for line 2 (SIL OFL 1.1), the Windows app's copy. -->
+    <AvaloniaResource Include="../AgentLine/Assets/Fonts/JetBrainsMono-Regular.ttf" Link="Assets/Fonts/JetBrainsMono-Regular.ttf" />
+    <EmbeddedResource Include="../AgentLine/Assets/Fonts/JetBrainsMono-Regular.ttf" LogicalName="AgentLine.Fonts.JetBrainsMono-Regular.ttf" />
+    <!-- AgentLine's own tray icons, for a dark and a light panel (the Windows app's). -->
+    <EmbeddedResource Include="../AgentLine/Assets/Icons/TrayDark.ico" LogicalName="AgentLine.Icons.TrayDark.ico" />
+    <EmbeddedResource Include="../AgentLine/Assets/Icons/TrayLight.ico" LogicalName="AgentLine.Icons.TrayLight.ico" />
+    <None Include="../AgentLine/Assets/Licenses/JetBrainsMono-OFL.txt" Link="Assets/Licenses/JetBrainsMono-OFL.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../LICENSE" Link="Assets/Licenses/AgentLine-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The window side: Avalonia (MIT) draws the hover panel and settings, and puts the icon in
+         the panel's tray (StatusNotifierItem). Tmds.DBus.Protocol (MIT) sends notifications. -->
+    <PackageReference Include="Avalonia" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.2" />
+    <PackageReference Include="Tmds.DBus.Protocol" Version="0.95.2" />
   </ItemGroup>
 
 </Project>

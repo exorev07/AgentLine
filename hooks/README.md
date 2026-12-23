@@ -228,7 +228,7 @@ process, and that `SessionStart` has no `model`. So on `SessionEnd` with `reason
 the hook writes the model to `clear-<agent_pid>.model` in the state folder (line 1 the
 process's `agent_started_at`, line 2 the model), and the new session's `SessionStart`
 takes it only when it runs in that same process (same pid and start time), then deletes the
-file. The app reads only `*.json`, so it never sees these files.
+file. On Linux line 1 is `ticks:<agent_start_ticks>:<agent_boot_id>` when those are known. The app reads only `*.json`, so it never sees these files.
 
 The VS Code extension runs Claude Code in SDK mode (`--input-format stream-json`),
 and there `SessionStart` never has `model` and no `PostModelSwitch` fires for the

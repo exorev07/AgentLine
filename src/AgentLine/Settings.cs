@@ -47,6 +47,14 @@ public sealed class Settings
     public bool ShowWidget { get; set; } = true;
     public ThemeChoice Theme { get; set; } = ThemeChoice.System;
     public TrayClickAction TrayClick { get; set; } = TrayClickAction.OpenSettings;
+#if AGENTLINE_LINUX
+    /// <summary>
+    /// Linux only: whether AgentLine has an icon in the panel's tray. Off by default: the panel
+    /// widget and its hover panel do its job, and XFCE's tray has no overflow to tuck it into
+    /// (on Windows it starts there, out of the way).
+    /// </summary>
+    public bool ShowTrayIcon { get; set; } = false;
+#endif
 
     /// <summary>
     /// Which taskbar the widget is on: <see cref="MainTaskbar"/>, <see cref="AllTaskbars"/>, or

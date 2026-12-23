@@ -660,7 +660,11 @@ static class AgentLineHook
         catch { return; }
         string model = GetString(old, "model");
         object pid = CarryValue(old, "agent_pid", "claude_pid");
+#if AGENTLINE_LINUX
+        string started = StoredStart(old);   // the ticks and boot id when it has them
+#else
         string started = GetString(old, "agent_started_at");
+#endif
         if (started.Length == 0) started = GetString(old, "claude_started_at");
         if (model.Length == 0 || !(pid is int) || started.Length == 0) return;
         File.WriteAllText(ClearFilePath(stateDir, pid), started + "\n" + model, new UTF8Encoding(false));
@@ -675,7 +679,11 @@ static class AgentLineHook
         {
             string[] lines = File.ReadAllText(file).Split('\n');
             // The same pid with another start time is a different process that got the id later.
+#if AGENTLINE_LINUX
+            if (lines.Length == 2 && IsStart(lines[0], pid, startedUtc)) model = lines[1].Trim();
+#else
             if (lines.Length == 2 && lines[0] == FormatStart(startedUtc)) model = lines[1].Trim();
+#endif
         }
         catch { }
         try { File.Delete(file); } catch { }
@@ -789,10 +797,18 @@ static class AgentLineHook
 
         // Keep the terminal it has while that is still running.
         string oldPid = old != null && old.ContainsKey("agent_pid") ? Convert.ToString(old["agent_pid"]) : "";
+#if AGENTLINE_LINUX
+        string oldStart = StoredStart(old);
+#else
         string oldStart = GetString(old, "agent_started_at");
+#endif
         foreach (KeyValuePair<int, DateTime> c in candidates)
         {
+#if AGENTLINE_LINUX
+            if (c.Key.ToString() == oldPid && IsStart(oldStart, c.Key, c.Value))
+#else
             if (c.Key.ToString() == oldPid && FormatStart(c.Value) == oldStart)
+#endif
             {
                 pid = c.Key;
                 startedUtc = c.Value;
@@ -811,7 +827,11 @@ static class AgentLineHook
                 {
                     var other = new JavaScriptSerializer().DeserializeObject(File.ReadAllText(file)) as Dictionary<string, object>;
                     if (other != null && other.ContainsKey("agent_pid"))
+#if AGENTLINE_LINUX
+                        claimed.Add(Convert.ToString(other["agent_pid"]) + "|" + StoredStart(other));
+#else
                         claimed.Add(Convert.ToString(other["agent_pid"]) + "|" + GetString(other, "agent_started_at"));
+#endif
                 }
                 catch { }   // mid-write or broken: it claims nothing
             }
@@ -821,6 +841,10 @@ static class AgentLineHook
         var free = new List<KeyValuePair<int, DateTime>>();
         foreach (KeyValuePair<int, DateTime> c in candidates)
         {
+#if AGENTLINE_LINUX
+            // Claimed by its ticks and boot id, or by its start time in a file without them.
+            if (claimed.Contains(c.Key + "|" + TicksStart(c.Key, c.Value))) continue;
+#endif
             if (!claimed.Contains(c.Key + "|" + FormatStart(c.Value))) free.Add(c);
         }
 
@@ -1042,6 +1066,36 @@ static class AgentLineHook
     {
         try { return File.ReadAllText("/proc/sys/kernel/random/boot_id").Trim(); }
         catch { return ""; }
+    }
+
+    // Which process a pid was, as text to compare: "ticks:<start ticks>:<boot id>" when known.
+    // Its start time (agent_started_at) is worked out from the boot time, which moves when the
+    // clock is stepped, so that is only used for files from before the hook wrote the other two.
+
+    // For a running process found above; "" if it can't be read.
+    static string TicksStart(int pid, DateTime startedUtc)
+    {
+        long ticks;
+        string bootId = BootId();
+        if (bootId.Length == 0 || !TryGetStartTicks(pid, startedUtc, out ticks)) return "";
+        return "ticks:" + ticks.ToString(System.Globalization.CultureInfo.InvariantCulture) + ":" + bootId;
+    }
+
+    // For the process a state file names; its agent_started_at when it lacks the two fields.
+    static string StoredStart(Dictionary<string, object> stored)
+    {
+        object ticks;
+        string bootId = GetString(stored, "agent_boot_id");
+        if (bootId.Length > 0 && stored.TryGetValue("agent_start_ticks", out ticks) && (ticks is int || ticks is long))
+            return "ticks:" + Convert.ToString(ticks, System.Globalization.CultureInfo.InvariantCulture) + ":" + bootId;
+        return GetString(stored, "agent_started_at");
+    }
+
+    // Whether a stored start (either form) is that of this running process.
+    static bool IsStart(string stored, int pid, DateTime startedUtc)
+    {
+        return stored == (stored.StartsWith("ticks:", StringComparison.Ordinal)
+            ? TicksStart(pid, startedUtc) : FormatStart(startedUtc));
     }
 
     [DllImport("libc", EntryPoint = "sysconf")]
