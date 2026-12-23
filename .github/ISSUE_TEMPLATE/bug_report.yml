@@ -28,7 +28,9 @@ body:
     id: agentline-version
     attributes:
       label: AgentLine version
-      description: Right-click the widget or tray icon; the version is the first line of the menu.
+      description: >
+        Right-click the widget or tray icon (on Linux, the hover panel); the version is the first
+        line of the menu. If you built it from source, add the commit (`git rev-parse --short HEAD`).
       placeholder: "1.6.0"
     validations:
       required: true
@@ -36,8 +38,10 @@ body:
   - type: input
     id: windows-version
     attributes:
-      label: Windows version
-      description: Press Win+R, type `winver` and press Enter.
+      label: Windows version, or Linux distribution and desktop
+      description: >
+        On Windows, press Win+R, type `winver` and press Enter. On Linux, also say whether it's
+        X11 or Wayland, for example "Linux Mint 22.3, XFCE 4.18, X11".
       placeholder: "Windows 11 24H2 (build 26100.xxxx)"
     validations:
       required: true
@@ -62,6 +66,7 @@ body:
         - Windows Terminal
         - Classic console (cmd or PowerShell window)
         - VS Code extension
+        - Linux terminal (say which below)
         - Other (say which below)
     validations:
       required: true
@@ -69,17 +74,19 @@ body:
   - type: textarea
     id: taskbar
     attributes:
-      label: Taskbar setup
+      label: Taskbar or panel setup
       description: >
         Only if the bug is about where or how the widget appears: icon alignment (centre or left),
-        taskbar position and size, auto-hide, display scaling, number of screens.
+        taskbar position and size, auto-hide, display scaling, number of screens. On Linux, the
+        panel's position and size, and the version of the Generic Monitor plugin.
 
   - type: textarea
     id: error-log
     attributes:
       label: Error log
       description: >
-        Right-click the widget or tray icon > View logs, or open `%LOCALAPPDATA%\AgentLine\error.log`.
+        Right-click the widget or tray icon > View logs, or open `%LOCALAPPDATA%\AgentLine\error.log`
+        (on Linux, right-click the hover panel, or open `~/.local/share/AgentLine/error.log`).
         It has only times, errors and stack traces, with your user folder shown as `~`; still,
         read it before pasting and leave out anything you'd rather not share.
       render: text

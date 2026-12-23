@@ -36,6 +36,9 @@ It supports [Claude Code](https://code.claude.com/docs/en/overview) and
 [Codex](https://github.com/openai/codex), side by side; more agents are planned (see
 [Supported agents](#supported-agents)).
 
+**On Linux (experimental):** there's a version for the XFCE panel, built from source. See
+[AgentLine on Linux](src/AgentLine.Linux/README.md).
+
 ![A Codex session in Windows Terminal and Claude Code in VS Code work at the same time. The AgentLine widget on the taskbar shows the session that needs attention: amber while Claude Code waits for permission, then the Codex session once Claude Code is done. Hovering opens the panel with every session; clicking a row brings that session's window to the front, switching between Codex and VS Code. Working stretches are sped up](docs/images/demo.gif)
 
 - **Live state at a glance:** working (in the agent's own colour: coral for Claude Code,
@@ -103,9 +106,13 @@ time, as each one's hooks or events allow. If there's one you'd like to see, ple
 - Windows 11, 64-bit.
 - A [supported agent](#supported-agents): Claude Code or Codex.
 
-The installer carries its own copy of .NET, so nothing else is needed.
+The installer carries its own copy of .NET, so nothing else is needed. The Linux version needs
+other things: see [its guide](src/AgentLine.Linux/README.md#install).
 
 ## Install
+
+These steps are for Windows. On Linux (experimental), run `./install.sh` from a clone of this
+repository; [its guide](src/AgentLine.Linux/README.md#install) has the details.
 
 1. Download `AgentLine-Setup-<version>.exe` from the
    [latest release](https://github.com/exorev07/AgentLine/releases/latest).
@@ -467,6 +474,8 @@ AgentLine is released under the [MIT License](LICENSE).
 - [.NET](https://dotnet.microsoft.com) (MIT), included in the installer.
 - [Inno Setup](https://jrsoftware.org/inno-setup) for the installer.
 - Segoe Fluent Icons, Windows' own icon font, for the menu and settings icons.
+- [Avalonia](https://avaloniaui.net) (MIT) for the Linux version's windows, and
+  [Tmds.DBus.Protocol](https://github.com/tmds/Tmds.DBus) (MIT) for its notifications.
 
 The licence texts of AgentLine, WPF-UI, JetBrains Mono and .NET ship with the app in
 `Assets\Licenses` and are listed in the settings window's About section.
