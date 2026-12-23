@@ -147,8 +147,8 @@ values only in the repo), then:
 - Commit nothing personal: no usernames, absolute home paths, emails, device names or tokens.
   Use `%LOCALAPPDATA%` / `~`.
 - Commit no demo GIFs or videos: git keeps every version for good. Link to a GitHub attachment
-  (`github.com/user-attachments/...`) instead. `docs/images/demo.gif` is from before this rule:
-  when it's re-recorded, link the new one in the README and delete the file.
+  (`github.com/user-attachments/...`) instead, from a comment or issue that was
+  really posted: until then only the uploader can open it. The README's Windows demo is in issue #5.
 - Before any test that drives the mouse or keyboard, ask the user first and wait for a go-ahead.
   Screenshots and fake state files need no warning.
 

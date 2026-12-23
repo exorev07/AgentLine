@@ -33,7 +33,7 @@ AgentLine is a small taskbar widget for [Claude Code](https://code.claude.com/do
 and [Codex](https://github.com/openai/codex). It shows whether each session is working, waiting
 for you or done, so you can get on with something else and come back when you're needed.
 
-![A Codex session in Windows Terminal and Claude Code in VS Code work at the same time. The AgentLine widget on the taskbar shows the session that needs attention: amber while Claude Code waits for permission, then the Codex session once Claude Code is done. Hovering opens the panel with every session; clicking a row brings that session's window to the front, switching between Codex and VS Code. Working stretches are sped up](docs/images/demo.gif)
+![A Codex session in Windows Terminal and Claude Code in VS Code work at the same time. The AgentLine widget on the taskbar shows the session that needs attention: amber while Claude Code waits for permission, then the Codex session once Claude Code is done. Hovering opens the panel with every session; clicking a row brings that session's window to the front, switching between Codex and VS Code. Working stretches are sped up](https://github.com/user-attachments/assets/a9a9daa2-f12e-4bd0-88a2-e7689edd0564)
 
 ## What you see
 
