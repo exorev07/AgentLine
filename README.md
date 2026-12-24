@@ -7,10 +7,6 @@
   AgentLine
 </h1>
 
-<h3 align="center">
-  Your coding agents' status, live on your taskbar.
-</h3>
-
 <p align="center">
   <a href="https://github.com/exorev07/AgentLine/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/exorev07/AgentLine?color=b3a4f2&labelColor=262624"></a>
   <a href="https://github.com/exorev07/AgentLine/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/exorev07/AgentLine/total?color=b3a4f2&labelColor=262624"></a>
@@ -18,6 +14,10 @@
   <a href="#linux-experimental"><img alt="Linux: experimental" src="https://img.shields.io/badge/Linux-experimental-8f8d87?labelColor=262624"></a>
   <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-8f8d87?labelColor=262624"></a>
 </p>
+
+<h3 align="center">
+  Your coding agents' status, live on your taskbar.
+</h3>
 
 <p align="center">
   <a href="https://github.com/exorev07/AgentLine/releases/latest"><b>Download for Windows</b></a>
