@@ -20,6 +20,9 @@ public sealed class Notifier : IDisposable
     private readonly SessionStore _store = new();
     private readonly DispatcherTimer _poll = new() { Interval = PollEvery };
 
+    // Runs a task's continuation on the UI thread (made there, in the constructor).
+    private readonly TaskScheduler _ui;
+
     // What each session (by id) looked like at the last reload; null before the first one.
     private Dictionary<string, Seen>? _seen;
     private sealed record Seen(string State, DateTimeOffset? NeedsYouSince, DateTimeOffset? UpdatedAt);
@@ -27,6 +30,7 @@ public sealed class Notifier : IDisposable
     public Notifier(TrayIcon tray)
     {
         _tray = tray;
+        _ui = TaskScheduler.FromCurrentSynchronizationContext();
         _store.Changed += OnChanged;
         _poll.Tick += (_, _) => _store.Poll();
         _poll.Start();
@@ -87,10 +91,20 @@ public sealed class Notifier : IDisposable
 
     private void Send(SessionState s, string title, string text)
     {
-        if (TerminalWindow.IsInFront(s))
-            return;   // the user is looking at it already
         string sessionId = s.SessionId;
-        _tray.ShowNotification(title, text, Settings.Current.NotifySound, () => OnClicked(sessionId));
+        bool sound = Settings.Current.NotifySound;
+        // Is the user looking at it already? For a session in herdr that means asking herdr
+        // which tab it shows (TerminalWindow.IsInFront), which takes a moment: so off the UI
+        // thread, as the widget shares the taskbar's input queue. The answer comes back to the
+        // UI thread, where the tray icon lives.
+        Task.Run(() => TerminalWindow.IsInFront(s)).ContinueWith(check =>
+        {
+            if (check.IsFaulted)
+                ErrorLog.Write("Notifier.Send", check.Exception?.GetBaseException());
+            else if (check.Result)
+                return;   // the user is looking at it already
+            _tray.ShowNotification(title, text, sound, () => OnClicked(sessionId));
+        }, _ui);
     }
 
     // A click on the notification: bring its session's window to the front. Windows lets us,

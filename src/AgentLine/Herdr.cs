@@ -16,8 +16,8 @@ namespace AgentLine;
 /// </list>
 /// Either way the agent's own console and parents lead to no useful window, so TerminalWindow
 /// brings up herdr's window instead, and this asks herdr, through its own command line, which
-/// pane or terminal holds the agent's process and to show it. Asks herdr only for its panes and
-/// their process ids; reads nothing they show.
+/// pane or terminal holds the agent's process and to show it, and (before a notification) which
+/// tab is showing. Asks herdr only for its panes, tabs and their process ids; reads nothing they show.
 /// </summary>
 public static class Herdr
 {
@@ -111,7 +111,52 @@ public static class Herdr
         }
     }
 
+    /// <summary>
+    /// Whether herdr is showing the agent's pane: true if it's in the tab on screen, false if
+    /// it's in another tab or space, null if herdr couldn't tell. herdr's window shows one tab
+    /// at a time, so its window being in front doesn't mean the user sees this session. Slow
+    /// (it runs herdr several times), so call it off the UI thread.
+    /// </summary>
+    public static bool? IsShowing(Server server, int agentPid, Dictionary<int, (int Parent, string Name)> processes)
+    {
+        try
+        {
+            return server.Kind == Kind.Terminal
+                ? HerdrPaneShowing(server, agentPid)
+                : AppTerminalShowing(server, agentPid, processes);
+        }
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException or KeyNotFoundException
+            or FormatException)
+        {
+            return null;   // an answer in a shape this version doesn't know
+        }
+    }
+
     // ---- herdr in a terminal ----
+
+    // herdr marks a tab "focused" only while it's the one on screen: the selected tab of the
+    // selected workspace (checked with herdr 0.9.5).
+    private static bool? HerdrPaneShowing(Server server, int agentPid)
+    {
+        foreach (string? session in RunningSessions(server.ExePath))
+        {
+            if (FindPane(server, session, agentPid) is not var (_, tab))
+                continue;
+            if (tab == null)
+                return null;
+            using JsonDocument? doc = Run(server.ExePath, WithSession(session, "tab", "list"));
+            if (doc == null || !doc.RootElement.TryGetProperty("result", out JsonElement result)
+                || !result.TryGetProperty("tabs", out JsonElement tabs))
+                return null;
+            foreach (JsonElement t in tabs.EnumerateArray())
+            {
+                if (Text(t, "tab_id") == tab)
+                    return IsTrue(t, "focused");
+            }
+            return null;
+        }
+        return null;
+    }
 
     private static void FocusHerdrPane(Server server, int agentPid)
     {
@@ -196,6 +241,35 @@ public static class Herdr
         // works for a terminal herdr-app doesn't count as an agent.
         if (Run(app, ["do", "agent.focus", "--terminal", terminal]) == null)
             Run(app, ["do", "pane.focus", "--terminal", terminal]);
+    }
+
+    // herdr-app's `ls` lists its spaces, their tabs and each tab's terminals, marking the space
+    // on screen and each space's selected tab "active": the session shows if its terminal is
+    // in the active tab of the active space (all of that tab's panes are on screen).
+    private static bool? AppTerminalShowing(Server server, int agentPid, Dictionary<int, (int Parent, string Name)> processes)
+    {
+        string? app = WindowProcesses(server, processes).Select(ImagePath).FirstOrDefault(p => p != null);
+        if (app == null || FindTerminal(server, agentPid) is not string terminal)
+            return null;
+        using JsonDocument? doc = Run(app, ["ls"]);
+        if (doc == null || !doc.RootElement.TryGetProperty("spaces", out JsonElement spaces))
+            return null;
+        foreach (JsonElement space in spaces.EnumerateArray())
+        {
+            if (!IsTrue(space, "active") || !space.TryGetProperty("tabs", out JsonElement tabs))
+                continue;
+            foreach (JsonElement tab in tabs.EnumerateArray())
+            {
+                if (!IsTrue(tab, "active") || !tab.TryGetProperty("terminals", out JsonElement terminals))
+                    continue;
+                foreach (JsonElement t in terminals.EnumerateArray())
+                {
+                    if (Text(t, "terminal") == terminal)
+                        return true;
+                }
+            }
+        }
+        return false;
     }
 
     // The herdr-core terminal whose shell is the agent's, or whose program is the agent. Its

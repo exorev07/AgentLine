@@ -46,15 +46,22 @@ public static class TerminalWindow
 
     /// <summary>
     /// True if the session's window is the one in front (the user is likely looking at it).
-    /// In Windows Terminal that's the window, whichever of its tabs is showing.
+    /// In Windows Terminal that's the window, whichever of its tabs is showing. In herdr it's
+    /// herdr's window showing the session's tab: one window holds all of herdr's sessions, so
+    /// it asks herdr, which makes this slow for those. Call it off the UI thread.
     /// </summary>
     public static bool IsInFront(SessionState session)
     {
         IntPtr front = GetForegroundWindow();
         if (front == IntPtr.Zero)
             return false;
-        IntPtr hwnd = Find(session);
-        return hwnd != IntPtr.Zero && GetAncestor(front, GA_ROOTOWNER) == GetAncestor(hwnd, GA_ROOTOWNER);
+        IntPtr hwnd = Find(session, out _, out Herdr.Server? herdr);
+        if (hwnd == IntPtr.Zero || GetAncestor(front, GA_ROOTOWNER) != GetAncestor(hwnd, GA_ROOTOWNER))
+            return false;
+        // If herdr can't tell which tab is showing, count it as in front, as before.
+        if (herdr != null && session.AgentPid is int pid)
+            return Herdr.IsShowing(herdr, pid, ProcessList()) ?? true;
+        return true;
     }
 
     /// <summary>The session's window, or IntPtr.Zero if it can't be found.</summary>

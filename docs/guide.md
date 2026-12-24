@@ -137,8 +137,8 @@ A few of these need explaining:
 - **Show the widget on.** Other screens have a taskbar only when Windows' **Show my taskbar on all
   displays** is on (Settings > Personalization > Taskbar > Taskbar behaviors). While the screen you
   chose is unplugged or has no taskbar, the widget moves to the main one.
-- **Notifications.** They're sent only while the session's window isn't already in front, and name the
-  agent while sessions of both are open. Clicking one opens the session. Windows holds them back under
+- **Notifications.** They're sent only while the session's window isn't already in front (in herdr, while
+  the session's tab isn't the one showing), and name the agent while sessions of both are open. Clicking one opens the session. Windows holds them back under
   Do not disturb.
 - **Remove hooks** takes AgentLine's hooks out without uninstalling. Click twice to confirm.
 
@@ -252,7 +252,7 @@ shown as `~`. For questions, use [Discussions](https://github.com/exorev07/Agent
   project folder, the model and timestamps. Never your prompts or the agent's replies. To switch to a
   session's Windows Terminal tab, the app reads the terminal's title, the name shown on the tab. For a session
   in herdr, it asks herdr which pane or terminal runs the agent's process (herdr's list of them and their
-  process ids) and tells herdr to show it.
+  process ids) and tells herdr to show it. Before a notification, it asks herdr which tab is showing.
 - **Secrets in commands are hidden.** Passwords, tokens and keys that the hook recognises in a command are
   stored and shown as `***`. It can't recognise every one, so take care when sharing your screen.
 - **Nothing about your sessions leaves your computer.** The hook and the app share one folder,
