@@ -204,6 +204,40 @@ mkdir -p "$fresh_home" "$work/elsewhere"
 check 'no ~/.local/share yet: state goes under it' test -e "$fresh_home/.local/share/AgentLine/state/$sid.json"
 check 'no ~/.local/share yet: nothing written where the agent runs' test ! -e "$work/elsewhere/AgentLine"
 
+# Secrets are hidden in the action (all made up; the full list is in hooks/test-hook.ps1).
+send '"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"curl -H \"Authorization: Basic dXNlcg==\" https://x.io"}'
+check_state 'secrets: curl -H "Authorization: Basic ***" https://x.io' working 'Running curl -H "Authorization: Basic ***" https://x.io'
+send '"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"curl -H \"Authorization: Bearer $TOKEN\" https://x.io"}'
+check_state 'secrets: curl -H "Authorization: Bearer $TOKEN" https://x.io' working 'Running curl -H "Authorization: Bearer $TOKEN" https://x.io'
+send '"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"DB_PASSWORD=hunter2 npm start"}'
+check_state 'secrets: DB_PASSWORD=*** npm start' working 'Running DB_PASSWORD=*** npm start'
+send '"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"deploy --token abc --region eu"}'
+check_state 'secrets: deploy --token *** --region eu' working 'Running deploy --token *** --region eu'
+send '"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"git clone https://bob:hunter2@x.io/a.git"}'
+check_state 'secrets: git clone https://bob:***@x.io/a.git' working 'Running git clone https://bob:***@x.io/a.git'
+send '"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"echo ghp_madeup00000000000000"}'
+check_state 'secrets: echo ***' working 'Running echo ***'
+
+# Only the user can read the state: new folders and files, whatever the umask, and a default
+# folder that an older version left open. A folder chosen with AGENTLINE_STATE_DIR is left alone.
+private_home=$work/private-home
+old_state=$private_home/.local/share/AgentLine/state
+mkdir -p "$old_state"
+chmod 755 "$old_state"
+private_send() {
+    (umask 022 && printf '{"session_id":"%s","cwd":"/w","hook_event_name":"UserPromptSubmit","prompt":"hi"}' "$sid" | env "$@" "$hook")
+}
+private_send -u AGENTLINE_STATE_DIR -u XDG_DATA_HOME HOME="$private_home"
+check 'an open state folder is closed to others' eq "$(stat -c %a "$old_state")" 700
+check 'the state file is private' eq "$(stat -c %a "$old_state/$sid.json")" 600
+private_send AGENTLINE_STATE_DIR="$work/new-state"
+check 'a new state folder is private' eq "$(stat -c %a "$work/new-state")" 700
+mkdir "$work/chosen-state"
+chmod 755 "$work/chosen-state"
+private_send AGENTLINE_STATE_DIR="$work/chosen-state"
+check 'a chosen folder keeps its mode' eq "$(stat -c %a "$work/chosen-state")" 755
+check 'but the file in it is private' eq "$(stat -c %a "$work/chosen-state/$sid.json")" 600
+
 # Timing: what one hook call costs Claude.
 t0=$(date +%s%N)
 send '"hook_event_name":"PreToolUse","tool_name":"Read","tool_input":{"file_path":"x.txt"}'

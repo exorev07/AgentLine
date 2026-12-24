@@ -46,6 +46,7 @@ static class AgentLineHook
 {
     const int StateVersion = 1;
     const int MaxActionLength = 120;   // the hover panel shows up to 2 lines of it
+    const int MaxActionSearched = 2000;   // how much of it is searched for secrets
     const int MaxModelLength = 60;
     const int MaxTurnFiles = 200;      // edited files remembered per turn (only their count is shown)
     // Limits for the other texts an event brings, far above anything real. Without them one odd
@@ -104,6 +105,11 @@ static class AgentLineHook
         // Session ids are UUIDs; refuse anything that could escape the state folder.
         if (!Regex.IsMatch(sessionId, "^[A-Za-z0-9_-]{1,128}$")) return;
 
+#if AGENTLINE_LINUX
+        // Everything this program creates is for the user alone (folders 700, files 600): home
+        // folders are readable by other accounts on some distributions.
+        umask(63);   // 077 in octal, which C# has no way to write
+#endif
         string stateDir = Environment.GetEnvironmentVariable("AGENTLINE_STATE_DIR");
         if (string.IsNullOrEmpty(stateDir))
         {
@@ -115,6 +121,7 @@ static class AgentLineHook
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData,
                     Environment.SpecialFolderOption.DoNotVerify),
                 "AgentLine", "state");
+            MakePrivate(stateDir);
 #else
             stateDir = Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
@@ -155,6 +162,22 @@ static class AgentLineHook
 #endif
     }
 #if AGENTLINE_LINUX
+
+    [DllImport("libc", EntryPoint = "umask")]
+    static extern uint umask(uint mask);
+
+    // Closes a state folder that an older version left open to other accounts; that also covers
+    // the files in it. Not done to a folder chosen with AGENTLINE_STATE_DIR.
+    static void MakePrivate(string stateDir)
+    {
+        const UnixFileMode ownerOnly = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute;
+        try
+        {
+            if (Directory.Exists(stateDir) && File.GetUnixFileMode(stateDir) != ownerOnly)
+                File.SetUnixFileMode(stateDir, ownerOnly);
+        }
+        catch { }   // e.g. a link to someone else's folder: the event still gets handled
+    }
 
     // Takes "hook.lock" in the state folder (the app reads only *.json there): .NET opens a
     // file with FileShare.None under an flock() lock, which ends with the process even if it
@@ -462,7 +485,8 @@ static class AgentLineHook
         output["agent"] = agent;
         output["session_id"] = sessionId;
         output["state"] = state;
-        output["action"] = LimitText(action, MaxActionLength);
+        // Secrets are hidden before the final cut: half a key no longer looks like one.
+        output["action"] = LimitText(HideSecrets(LimitText(action, MaxActionSearched)), MaxActionLength);
         output["project"] = LimitText(Leaf(projectDir), MaxProjectLength);
         output["model"] = LimitText(model, MaxModelLength);
         output["cwd"] = cwd.Length > MaxCwdLength ? cwd.Substring(0, MaxCwdLength) : cwd;
@@ -1346,6 +1370,47 @@ static class AgentLineHook
         string trimmed = path.TrimEnd('\\', '/');
         int i = trimmed.LastIndexOfAny(new[] { '\\', '/' });
         return i >= 0 ? trimmed.Substring(i + 1) : trimmed;
+    }
+
+    // Hides passwords, tokens and keys in the text about to be shown: the widget is on screen
+    // all the time, also while the screen is shared. "curl -H 'Authorization: Bearer abc'"
+    // becomes "curl -H 'Authorization: Bearer ***'". It goes by names and well-known key shapes,
+    // so it is a safety net, not a guarantee. When unsure it hides: a harmless word shown as
+    // *** costs little. Variables ($TOKEN, ${TOKEN}, $(command)) hold no secret and stay.
+    // One expression rather than several, as building each costs time on every tool call.
+    // The caller cuts the text first, so an odd one can't make the search slow.
+    static string HideSecrets(string text)
+    {
+        const string notVariable = @"(?![""']?(?:\$[({]|\$env:|(?-i:\$[A-Z_][A-Z0-9_]*(?![A-Za-z0-9_]))|%[A-Z0-9_]+%))";
+        // "in quotes", 'in quotes', \"in escaped quotes\" or a plain word. A quote followed by a
+        // space is the end of something (grep "password=" file), not the start of a value.
+        const string value = notVariable
+            + @"(?:\\?""(?!\s)[^""]+""?|'(?!\s)[^']+'?|[^\s""'&;|]+)";
+        const string name = @"(?:password|passwd|passphrase|mysql_pwd|secret|token|credentials?"
+            + @"|(?:api|access|private|account|auth)[-_]?key)";
+        const string pattern =
+            // Authorization: Bearer abc
+            @"(?<keep>authorization[\\""']{0,2}\s*[:=]\s*[""']?(?>(?:(?:bearer|basic|token|digest|apikey)\s+)?))"
+                + notVariable + @"[^\s""']+"
+            // Bearer abc123 on its own, but not "bearer authentication"
+            + @"|(?<keep>\bbearer\s+)(?=[^\s""']*[0-9]|[^\s""']{20})" + notVariable + @"[^\s""']+"
+            // --password abc, -Token abc
+            + @"|(?<keep>(?<![^\s""'])--?[a-z0-9-]*?" + name + @"(?!-stdin|-file)(?:-[a-z0-9-]*)?\s+)(?!-)" + value
+            // DB_PASSWORD=abc, "api_key": "abc", secretKey=abc
+            + @"|(?<keep>" + name + @"(?:key|[-_][a-z0-9_-]*)?[\\""']{0,2}\s*[=:]+\s*)" + value
+            // curl -u user:abc, sshpass -p abc
+            + @"|(?<keep>(?<!\S)(?:-u|--user|--proxy-user)[\s=]+[""']?[^\s:""']+:)" + notVariable + @"[^\s""']+"
+            + @"|(?<keep>\bsshpass\s+-p\s*)" + value
+            // https://user:abc@host, https://abc@host, ?key=abc
+            + @"|(?<keep>://[^\s/:@""']*:)" + notVariable + @"[^\s/@""']+(?=@)"
+            + @"|(?<keep>://)[^\s/:@""']{20,}(?=@)"
+            + @"|(?<keep>[?&](?:key|sig|signature|auth|x-amz-signature)=)" + value
+            // Keys known by how they start: OpenAI, Anthropic, Stripe, GitHub, GitLab, Slack,
+            // npm, Hugging Face, Google, AWS; and JSON web tokens.
+            + @"|(?-i:(?<![A-Za-z0-9])(?:sk-|[srp]k_live_|[srp]k_test_|gh[pousr]_|github_pat_|glpat-"
+                + @"|xox[abeoprs]-|npm_|hf_|AIza|AKIA|ASIA|ya29\.)(?=[A-Za-z0-9_.-]*[0-9])[A-Za-z0-9_.-]{16,})"
+            + @"|(?-i:(?<![A-Za-z0-9])eyJ[A-Za-z0-9_-]{10,}(?:\.[A-Za-z0-9_-]+)*)";
+        return Regex.Replace(text, pattern, "${keep}***", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     }
 
     // First non-empty line, whitespace collapsed, cut with an ellipsis if too long.

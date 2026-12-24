@@ -168,6 +168,11 @@ and left out of the widget's `+N`. No other event may set the action `Ready`.
 For shell commands the action is Claude's own description of the command when it
 gives one, otherwise `Running <first line of the command>`.
 
+Passwords, tokens and keys in any action are replaced by `***` before it is written
+(`HideSecrets`): values after names like `password`, `token` or `Authorization:`, logins in web
+addresses, and well-known key shapes (`ghp_...`, `sk-...`). It hides too much rather than too
+little, but can't know every secret.
+
 ### Events and what they set (Codex)
 
 Codex sends snake_case JSON much like Claude Code's: `session_id`, `cwd`, `hook_event_name`,
@@ -288,6 +293,6 @@ are open, a notification starts with the agent's name.
 
 The hook never reads the transcript, credentials or any file outside the state folder.
 It never stores the prompt text, and it makes no network calls. Commands and file names
-appear in `action` only as a short one-line summary; `cwd` and `turn_files` hold full paths,
+appear in `action` only as a short one-line summary, with recognised secrets hidden; `cwd` and `turn_files` hold full paths,
 which stay in the state folder on this machine (the app shows the folder, the count, and the
 file names without their folders after `Done` / `Stopped`).

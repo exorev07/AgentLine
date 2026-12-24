@@ -248,6 +248,8 @@ shown as `~`. For questions, use [Discussions](https://github.com/exorev07/Agent
   transcripts. The hook stores the event, the tool name and its target (a file name or the command), the
   project folder, the model and timestamps. Never your prompts or the agent's replies. To switch to a
   session's Windows Terminal tab, the app reads the terminal's title, the name shown on the tab.
+- **Secrets in commands are hidden.** Passwords, tokens and keys that the hook recognises in a command are
+  stored and shown as `***`. It can't recognise every one, so take care when sharing your screen.
 - **Nothing about your sessions leaves your computer.** The hook and the app share one folder,
   `%LOCALAPPDATA%\AgentLine\state\`, and a session's file is deleted when the session ends.
 - **Your settings are edited carefully.** In `~/.claude/settings.json` and `~/.codex/hooks.json` AgentLine

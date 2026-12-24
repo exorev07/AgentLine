@@ -70,6 +70,41 @@ try {
     Send-Event @{ hook_event_name = 'PreToolUse'; tool_name = 'Bash'; tool_input = @{ command = 'npm test'; description = 'Run unit tests' } }
     Assert-State 'Bash with description' 'working' 'Run unit tests'
 
+    # Secrets are hidden in the action (all made up). The last ones must stay as they are.
+    $secrets = @(
+        @('curl -H ''Authorization: Bearer abc.def'' https://x.io', 'curl -H ''Authorization: Bearer ***'' https://x.io'),
+        @('curl -H "Authorization: Basic dXNlcg==" https://x.io', 'curl -H "Authorization: Basic ***" https://x.io'),
+        @('curl -H "X-Api-Key: abc" https://x.io', 'curl -H "X-Api-Key: ***" https://x.io'),
+        @('curl -H "Authorization: Bearer $TOKEN" https://x.io', 'curl -H "Authorization: Bearer $TOKEN" https://x.io'),
+        @('DB_PASSWORD=hunter2 npm start', 'DB_PASSWORD=*** npm start'),
+        @('$env:API_KEY = "a b c"; npm start', '$env:API_KEY = ***; npm start'),
+        @('deploy --token abc --region eu', 'deploy --token *** --region eu'),
+        @('deploy --password=abc --region eu', 'deploy --password=*** --region eu'),
+        @('curl -u bob:hunter2 https://x.io', 'curl -u bob:*** https://x.io'),
+        @('git clone https://bob:hunter2@x.io/a.git', 'git clone https://bob:***@x.io/a.git'),
+        @('curl https://x.io/a?key=abc&n=1', 'curl https://x.io/a?key=***&n=1'),
+        @('echo sk-made-up-0000000000000000', 'echo ***'),
+        @('echo ghp_madeup00000000000000', 'echo ***'),
+        @('TOKEN=$(gh auth token) npm test', 'TOKEN=$(gh auth token) npm test'),
+        @('docker login --password-stdin ghcr.io', 'docker login --password-stdin ghcr.io'),
+        @('grep "password=" config.txt', 'grep "password=" config.txt'),
+        @('pytest tests/test_token.py -k bearer', 'pytest tests/test_token.py -k bearer'),
+        @('git log --author=bob task-1234567890123456789', 'git log --author=bob task-1234567890123456789')
+    )
+    foreach ($pair in $secrets) {
+        Send-Event @{ hook_event_name = 'PreToolUse'; tool_name = 'Bash'; tool_input = @{ command = $pair[0] } }
+        Assert-State "secrets: $($pair[1])" 'working' "Running $($pair[1])"
+    }
+    Send-Event @{ hook_event_name = 'PreToolUse'; tool_name = 'Bash'; tool_input = @{ command = 'x'; description = 'Test bearer authentication and token refresh' } }
+    Assert-State 'secrets: a plain description stays' 'working' 'Test bearer authentication and token refresh'
+    Send-Event @{ hook_event_name = 'PreToolUse'; tool_name = 'Bash'; tool_input = @{ command = ('y' * 100) + ' --token ' + ('z' * 5000) } }
+    Assert-True 'secrets: hidden before the text is cut' ((Get-State).action.EndsWith('--token ***'))
+    $watch = [Diagnostics.Stopwatch]::StartNew()
+    foreach ($odd in ('-' * 100000), ('token' * 20000), ('://a' * 25000), ('eyJ' * 30000), ('-u ' * 30000)) {
+        Send-Event @{ hook_event_name = 'PreToolUse'; tool_name = 'Bash'; tool_input = @{ command = $odd } }
+    }
+    Assert-True 'secrets: odd commands are quick' ($watch.Elapsed.TotalSeconds -lt 5)
+
     Send-Event @{ hook_event_name = 'PreToolUse'; tool_name = 'Bash'; tool_input = @{ command = ('x' * 200) } }
     $long = (Get-State).action
     Assert-True 'long action cut to 120 chars' ($long.Length -eq 120 -and $long.EndsWith([string][char]0x2026))
