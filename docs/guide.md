@@ -93,7 +93,7 @@ then working, then the most recently finished. Claude Code and Codex sessions ra
 - **Click** the widget, or a session in the panel, to bring that session's window to the front:
   Windows Terminal, the classic console or VS Code. In Windows Terminal it also switches to the
   session's tab, and in [herdr](https://herdr.dev) (the desktop app or herdr in a terminal) to the session's
-  tab and pane. After a click in the panel it stays open, so you can go through several sessions.
+  tab and pane (a sub-agent without a pane of its own opens as a peek in the herdr app). After a click in the panel it stays open, so you can go through several sessions.
 - **Right-click** the widget or the tray icon for the menu: show or hide the widget, start at login,
   settings, the repository, report a bug, view logs and exit.
 

@@ -255,10 +255,44 @@ public static class Herdr
         string? app = WindowProcesses(server, processes).Select(ImagePath).FirstOrDefault(p => p != null);
         if (app == null || FindTerminal(server, agentPid) is not string terminal)
             return;
+        // A sub-agent (an agent started from another one's terminal) usually has no pane of its
+        // own: herdr-app lists it only under its parent. agent.focus answers ok for one but
+        // shows nothing (herdr-app 2026-12); terminal.peek shows it over the current tab, with
+        // herdr-app's own buttons to keep it as a tab or close the peek.
+        if (HasPane(app, terminal) == false)
+        {
+            Run(app, ["do", "terminal.peek", "--terminal", terminal]);
+            return;
+        }
         // agent.focus shows an agent's terminal (its space, tab and pane); pane.focus also
         // works for a terminal herdr-app doesn't count as an agent.
         if (Run(app, ["do", "agent.focus", "--terminal", terminal]) == null)
             Run(app, ["do", "pane.focus", "--terminal", terminal]);
+    }
+
+    // Whether the terminal has a pane in one of herdr-app's tabs (its `ls` lists those under
+    // each tab, sub-agents without a pane only by id under their parent); null if unknown.
+    private static bool? HasPane(string app, string terminal)
+    {
+        using JsonDocument? doc = Run(app, ["ls"]);
+        if (doc == null || !doc.RootElement.TryGetProperty("spaces", out JsonElement spaces))
+            return null;
+        foreach (JsonElement space in spaces.EnumerateArray())
+        {
+            if (!space.TryGetProperty("tabs", out JsonElement tabs))
+                continue;
+            foreach (JsonElement tab in tabs.EnumerateArray())
+            {
+                if (!tab.TryGetProperty("terminals", out JsonElement terminals))
+                    continue;
+                foreach (JsonElement t in terminals.EnumerateArray())
+                {
+                    if (Text(t, "terminal") == terminal && Text(t, "pane") != null)
+                        return true;
+                }
+            }
+        }
+        return false;
     }
 
     // herdr-app's `ls` lists its spaces, their tabs and each tab's terminals, marking the space
