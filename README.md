@@ -76,18 +76,25 @@ AgentLine works with these agents:
 
 ### Windows 11
 
-1. Download `AgentLine-Setup-<version>.exe` from the
-   [latest release](https://github.com/exorev07/AgentLine/releases/latest) and run it. It needs
-   no admin rights, and nothing else has to be installed.
+1. Paste this into PowerShell. It downloads the latest installer, checks it and opens it
+   ([what the script does](docs/guide.md#the-powershell-command)):
+
+   ```powershell
+   irm https://raw.githubusercontent.com/exorev07/AgentLine/main/web-install.ps1 | iex
+   ```
+
+   Or download `AgentLine-Setup-<version>.exe` from the
+   [latest release](https://github.com/exorev07/AgentLine/releases/latest) and run it. Either way
+   it needs no admin rights, and nothing else has to be installed.
 2. Restart any Claude Code or Codex sessions that were already open.
 3. Codex asks once to review the new hooks: choose **Trust all**.
 
 The widget appears next to the tray as soon as a session is open.
 
 > [!NOTE]
-> The installer isn't code-signed yet, so your browser or Windows SmartScreen may warn about it.
-> To continue, keep the download, then choose **More info** > **Run anyway**. Installers are
-> [built in public](#code-signing-policy) from this repository's code.
+> The installer isn't code-signed yet, so Windows may warn about it, mostly when you download it
+> in a browser. To continue, keep the download, then choose **More info** > **Run anyway**.
+> Installers are [built in public](#code-signing-policy) from this repository's code.
 
 The [user guide](docs/guide.md) covers what the installer changes, updating, settings,
 troubleshooting and [uninstalling](docs/guide.md#uninstall).

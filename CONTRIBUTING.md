@@ -111,6 +111,7 @@ hooks/                the hook program, its tests and the state file format
 hooks/linux/          the same hook built for Linux, and its tests
 installer/            the Windows installer (Inno Setup), its build script and tests
 install.ps1           install or uninstall from source on Windows
+web-install.ps1       downloads and runs the released installer (the README's command)
 install.sh            install or uninstall on Linux
 docs/                 the user guides and their pictures
 AGENTS.md             guidance for coding agents working on AgentLine (CLAUDE.md imports it)

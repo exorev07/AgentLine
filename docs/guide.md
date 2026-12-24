@@ -19,6 +19,17 @@ New here? Start with the [README](../README.md).
 You need 64-bit Windows 11 and Claude Code or the Codex CLI. The [README](../README.md#windows-11)
 has the install steps.
 
+### The PowerShell command
+
+The README's command runs [`web-install.ps1`](../web-install.ps1), a short script you can read first. It:
+
+1. asks GitHub for the latest AgentLine release and downloads its installer to a temporary folder;
+2. checks the file against the SHA-256 GitHub lists for it, and stops if they don't match;
+3. opens the installer, the same one as on the release page, and deletes the download afterwards.
+
+The script changes nothing else itself. The installer still isn't code-signed, so Smart App Control
+or your antivirus may block it.
+
 ### What the installer changes
 
 It installs for your Windows account only, and lists all of this before it starts:
@@ -44,7 +55,8 @@ It installs for your Windows account only, and lists all of this before it start
 
 ### Updating
 
-Run a newer installer over the old one. Your settings are kept.
+Run a newer installer over the old one, or the [PowerShell command](#the-powershell-command) again.
+Your settings are kept.
 
 Once a day AgentLine checks GitHub for a newer version and, if there is one, sends a notification;
 clicking it opens the release page. It never downloads or installs anything itself. Turn the check
