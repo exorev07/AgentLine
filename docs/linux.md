@@ -101,8 +101,8 @@ turned it off. Use `./install.sh -y` to skip the question.
   tabs.
 - **Right-click the session list** for the menu: show or hide the widget, start at login, settings, report
   a bug, view logs and exit.
-- **Notifications** tell you when a session needs you and, if you turn it on, when one finishes. Clicking
-  one opens the session.
+- **Notifications** tell you when a session needs you and, if you turn it on, when one finishes. Their
+  **Show** button opens the session. On XFCE, clicking the rest of the notification only closes it.
 
 ## Waybar, Polybar and other bars
 

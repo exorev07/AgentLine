@@ -55,12 +55,14 @@ ne() { [ "$1" != "$2" ]; }
 has_text() { case "$1" in *"$2"*) return 0 ;; esac; return 1; }
 is_between() { [ "$1" -ge "$2" ] && [ "$1" -le "$3" ]; }
 
-# xfconf-query and xfce4-panel are stand-ins from here on: a real panel is never changed.
+# xfconf-query and the panel are stand-ins from here on: a real panel is never changed, and
+# isn't counted as running (the stand-in panel has a name of its own).
 mkdir -p "$tmp/bin" "$tmp/panel-plugins"
 ln -s "$here/test-xfconf-query.py" "$tmp/bin/xfconf-query"
-ln -s "$here/test-xfconf-query.py" "$tmp/bin/xfce4-panel"
+ln -s "$here/test-panel.sh" "$tmp/bin/al-test-panel"
 touch "$tmp/panel-plugins/libgenmon.so"
-export PATH="$tmp/bin:$PATH" FAKE_XFCONF="$tmp/xfconf.json" AGENTLINE_PANEL_PLUGINS="$tmp/panel-plugins"
+export PATH="$tmp/bin:$PATH" FAKE_XFCONF="$tmp/xfconf.json" AGENTLINE_PANEL_PLUGINS="$tmp/panel-plugins" \
+    AGENTLINE_PANEL_PROGRAM=al-test-panel FAKE_PANEL_LOG="$tmp/panel.log" FAKE_PANEL_PIDS="$tmp/panel.pids"
 
 # Runs the app with HOME set to $home, which must be inside this test's temporary folder.
 app() {
@@ -513,6 +515,29 @@ app panel-widget remove > /dev/null
 check 'panel: remove: taken out of every panel' eq "$(py "$FAKE_XFCONF" j)" \
     '{"/panels": [1, 2, 3], "/panels/panel-1/plugin-ids": [1, 2], "/panels/panel-2/plugin-ids": [4], "/plugins/plugin-1": "tasklist", "/plugins/plugin-2": "systray", "/plugins/plugin-4": "launcher"}'
 check 'panel: remove again: not there' eq "$(app panel-widget remove)" "The widget isn't in the panel."
+check 'panel: no panel was running, so none was restarted or started' test ! -s "$tmp/panel.log"
+# The restart: only of a running panel (`xfce4-panel -r` waits for one forever), and a panel it
+# loses is started again.
+panels() { n=0; for p in $(cat "$tmp/panel.pids" 2> /dev/null); do kill -0 "$p" 2> /dev/null && n=$((n + 1)); done; echo $n; }
+cp "$tmp/xfconf-before.json" "$FAKE_XFCONF"
+rm -f "$rc"
+started=$(date +%s)
+out=$(app panel-widget add 2>&1)
+check 'panel: add with no panel running: finishes at once' is_between $(( $(date +%s) - started )) 0 4
+check 'panel: add with no panel running: says when it shows' has_text "$out" "The panel isn't running"
+check 'panel: add with no panel running: still added' is_true "$FAKE_XFCONF" '6 in j["/panels/panel-1/plugin-ids"]'
+setsid al-test-panel < /dev/null > /dev/null 2>&1 &
+sleep 0.5
+out=$(app panel-widget remove 2>&1)
+check 'panel: a restart that works: the panel restarted, nothing more' \
+    eq "$(tr '\n' ' ' < "$tmp/panel.log")$(panels)" 'start -r start 1'
+check 'panel: a restart that works: nothing said about it' eq "$out" 'Removed the widget from the panel.'
+: > "$tmp/panel.log"
+out=$(FAKE_PANEL_LOSE=1 app panel-widget add 2>&1)
+check 'panel: a restart that loses the panel: started again' \
+    eq "$(tr '\n' ' ' < "$tmp/panel.log")$(panels)" '-r start 1'
+check 'panel: a restart that loses the panel: says so' has_text "$out" 'started again'
+for p in $(cat "$tmp/panel.pids"); do kill -9 "$p" 2> /dev/null; done
 
 echo 'AgentLine on Linux: the tray icon setting and the applications menu entry'
 

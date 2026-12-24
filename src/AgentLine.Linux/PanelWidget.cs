@@ -213,26 +213,99 @@ public static class PanelWidget
         return found;
     }
 
+    // The panel's program and process name; tests only can give a stand-in's, so a real panel
+    // on the test machine is never counted, restarted or started.
+    private static string PanelProgram =>
+        Environment.GetEnvironmentVariable("AGENTLINE_PANEL_PROGRAM") is { Length: > 0 } name ? name : "xfce4-panel";
+
+    /// <summary>
+    /// Restarts the panel so it loads the change, and makes sure one is running afterwards.
+    /// Only a running panel is restarted: `xfce4-panel -r` with none waits for one forever (seen),
+    /// and a panel that isn't running reads the change when it next starts. The restart sometimes
+    /// leaves no panel at all: the new one finds the old one still there and quits ("There is
+    /// already a running instance", 3 restarts in 6 on XFCE 4.18 in WSL, the same without
+    /// AgentLine). Either way that shows within 0.2 s, so after 3 s without a new panel one is
+    /// started, the way the session starts it.
+    /// </summary>
     private static void RestartPanel()
     {
-        if (Has("xfce4-panel"))
-            Run("xfce4-panel", new[] { "-r" }, allowFailure: true);
+        List<int> before = PanelProcesses();
+        if (before.Count == 0 || !Has(PanelProgram))
+        {
+            Console.WriteLine("The panel isn't running: it shows the change when it next starts.");
+            return;
+        }
+        Run(PanelProgram, new[] { "-r" }, allowFailure: true, timeout: TimeSpan.FromSeconds(10));
+        for (int i = 0; i < 30; i++)
+        {
+            Thread.Sleep(100);
+            if (PanelProcesses().Any(p => !before.Contains(p)))
+                return;   // restarted
+        }
+        if (PanelProcesses().Count > 0)
+            return;   // the old one still runs: nothing was lost
+        // setsid, and no terminal for its input and output: closing the terminal this command
+        // ran in mustn't take the panel with it, nor fill a pipe nobody reads.
+        Run("sh", new[] { "-c", "setsid \"$0\" < /dev/null > /dev/null 2>&1 &", PanelProgram }, allowFailure: true,
+            timeout: TimeSpan.FromSeconds(10));
+        Console.WriteLine("The panel didn't come back after its restart, so it was started again.");
     }
+
+    // This user's running panels: processes named like the panel's program (/proc/N/comm), whose
+    // real user is ours (/proc/N/status, Uid line), so another user's panel never counts.
+    private static List<int> PanelProcesses()
+    {
+        string? me = UidOf("/proc/self/status");
+        string name = PanelProgram.Length > 15 ? PanelProgram[..15] : PanelProgram;   // comm keeps 15 characters
+        var found = new List<int>();
+        foreach (string folder in Directory.EnumerateDirectories("/proc"))
+        {
+            if (!int.TryParse(Path.GetFileName(folder), out int pid))
+                continue;
+            try
+            {
+                if (File.ReadAllText(Path.Combine(folder, "comm")).TrimEnd('\n') == name
+                    && UidOf(Path.Combine(folder, "status")) == me)
+                    found.Add(pid);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // Ended meanwhile, or not ours to read.
+            }
+        }
+        return found;
+    }
+
+    private static string? UidOf(string statusFile) =>
+        File.ReadLines(statusFile).FirstOrDefault(l => l.StartsWith("Uid:", StringComparison.Ordinal))?
+            .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).ElementAtOrDefault(1);
 
     private static string Xfconf(params string[] args) => Xfconf(args, allowFailure: false);
 
     private static string Xfconf(string[] args, bool allowFailure) =>
         Run("xfconf-query", new[] { "-c", Channel }.Concat(args).ToArray(), allowFailure);
 
-    private static string Run(string program, string[] args, bool allowFailure)
+    private static string Run(string program, string[] args, bool allowFailure, TimeSpan? timeout = null)
     {
         var info = new ProcessStartInfo(program) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
         foreach (string a in args)
             info.ArgumentList.Add(a);
         using Process p = Process.Start(info) ?? throw new InvalidOperationException($"Couldn't run {program}.");
-        string output = p.StandardOutput.ReadToEnd();
-        string error = p.StandardError.ReadToEnd();
-        p.WaitForExit();
+        // Read both outputs at once, in the background: reading one to its end first could wait
+        // forever on a program that fills the other.
+        Task<string> outputTask = p.StandardOutput.ReadToEndAsync();
+        Task<string> errorTask = p.StandardError.ReadToEndAsync();
+        if (!p.WaitForExit(timeout ?? Timeout.InfiniteTimeSpan))
+        {
+            p.Kill(entireProcessTree: true);
+            p.WaitForExit();
+            if (!allowFailure)
+                throw new InvalidOperationException($"{program} {string.Join(' ', args)} didn't finish.");
+            return "";
+        }
+        p.WaitForExit();   // with a time limit the call above doesn't wait for the outputs to end
+        string output = outputTask.Result;
+        string error = errorTask.Result;
         if (p.ExitCode != 0 && !allowFailure)
             throw new InvalidOperationException($"{program} {string.Join(' ', args)} failed: {error.Trim()}");
         return output;
