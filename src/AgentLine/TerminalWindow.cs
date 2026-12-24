@@ -6,8 +6,9 @@ namespace AgentLine;
 
 /// <summary>
 /// Finds the window a session's agent (Claude Code, Codex) runs in (a terminal or VS Code) and brings it to
-/// the front, and in Windows Terminal also switches to the session's tab. Only asks Windows
-/// about processes, windows and their titles; reads nothing from inside them.
+/// the front, in Windows Terminal also switches to the session's tab, and in herdr to its pane
+/// (`Herdr.cs`). Only asks Windows (and herdr) about processes, windows and their titles;
+/// reads nothing from inside them.
 /// </summary>
 public static class TerminalWindow
 {
@@ -22,7 +23,13 @@ public static class TerminalWindow
     /// </summary>
     public static bool Focus(SessionState session)
     {
-        IntPtr hwnd = Find(session, out string? tabTitle);
+        IntPtr hwnd = Find(session, out string? tabTitle, out Herdr.Server? herdr);
+
+        // herdr: switch it to the session's pane, even if its window wasn't found (it may be
+        // in front already). That runs herdr a few times, so off the UI thread.
+        if (herdr != null && session.AgentPid is int pid)
+            Task.Run(() => Herdr.FocusPane(herdr, pid, ProcessList()));
+
         if (hwnd == IntPtr.Zero)
             return false;
         if (IsIconic(hwnd))
@@ -51,20 +58,64 @@ public static class TerminalWindow
     }
 
     /// <summary>The session's window, or IntPtr.Zero if it can't be found.</summary>
-    public static IntPtr Find(SessionState session) => Find(session, out _);
+    public static IntPtr Find(SessionState session) => Find(session, out _, out _);
 
     // tabTitle: the session's console title when the window is Windows Terminal's (its tab
-    // shows that title), else null.
-    private static IntPtr Find(SessionState session, out string? tabTitle)
+    // shows that title), else null. herdr: the herdr server the session runs under, else null.
+    private static IntPtr Find(SessionState session, out string? tabTitle, out Herdr.Server? herdr)
     {
         tabTitle = null;
+        herdr = null;
         if (session.AgentPid is not int pid || session.IsDead())
             return IntPtr.Zero;
+
+        // In herdr the agent's console and parents belong to herdr's server, which has no
+        // window: look for herdr's own window instead (its screen in a terminal, or herdr-app).
+        Dictionary<int, (int Parent, string Name)> processes = ProcessList();
+        herdr = Herdr.ServerOf(pid, processes);
+        if (herdr != null)
+            return HerdrWindow(processes, herdr, out tabTitle);
 
         IntPtr fromConsole = FromConsole(pid, out tabTitle);
         if (fromConsole != IntPtr.Zero)
             return fromConsole;
-        return FromParents(pid, session.Project);
+        return FromParents(pid, session.Project, processes);
+    }
+
+    /// <summary>
+    /// herdr's window. herdr-app: the app's window. herdr in a terminal: the window of the first
+    /// herdr client whose console shows in one (Windows Terminal, the classic console) or,
+    /// failing that, whose parents have one (VS Code's terminal). With several herdr windows
+    /// open, it can't tell which one shows the session, so it takes the first.
+    /// </summary>
+    private static IntPtr HerdrWindow(Dictionary<int, (int Parent, string Name)> processes, Herdr.Server server, out string? tabTitle)
+    {
+        tabTitle = null;
+        List<int> owners = Herdr.WindowProcesses(server, processes);
+        if (server.Kind == Herdr.Kind.App)
+        {
+            Dictionary<int, List<(IntPtr Hwnd, string Title)>> windows = TopLevelWindows();
+            foreach (int app in owners)
+            {
+                if (windows.TryGetValue(app, out var list))
+                    return list[0].Hwnd;   // front to back
+            }
+            return IntPtr.Zero;
+        }
+
+        foreach (int client in owners)
+        {
+            IntPtr hwnd = FromConsole(client, out tabTitle);
+            if (hwnd != IntPtr.Zero)
+                return hwnd;
+        }
+        foreach (int client in owners)
+        {
+            IntPtr hwnd = FromParents(client, "", processes);
+            if (hwnd != IntPtr.Zero)
+                return hwnd;
+        }
+        return IntPtr.Zero;
     }
 
     /// <summary>
@@ -177,9 +228,8 @@ public static class TerminalWindow
     /// If it has several (VS Code: one per folder), prefers the one whose title names the
     /// project, else the one nearest the front.
     /// </summary>
-    private static IntPtr FromParents(int pid, string project)
+    private static IntPtr FromParents(int pid, string project, Dictionary<int, (int Parent, string Name)> processes)
     {
-        Dictionary<int, (int Parent, string Name)> processes = ProcessList();
         Dictionary<int, List<(IntPtr Hwnd, string Title)>> windows = TopLevelWindows();
 
         DateTime? childStarted = StartTime(pid);
@@ -265,7 +315,7 @@ public static class TerminalWindow
         return result;
     }
 
-    private static DateTime? StartTime(int pid)
+    internal static DateTime? StartTime(int pid)
     {
         IntPtr handle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid);
         if (handle == IntPtr.Zero)

@@ -69,7 +69,13 @@ agent's name, logo and working colour (`Agents.cs`).
   JetBrains Mono (`MonospaceLineTwo`). Clicking focuses the
   session's window (`TerminalWindow.cs`) and, in Windows Terminal, selects its tab: the tab
   whose name is the session's console title, via UI Automation off the UI thread, only when
-  exactly one tab matches. Clicking a flyout entry leaves the flyout open (it's topmost, so
+  exactly one tab matches. In herdr the agent is a child of a windowless herdr process, so
+  `Herdr.cs` brings up herdr's own window and, off the UI thread, runs herdr's tools to find
+  the pane holding the agent's process and show it: herdr in a terminal (`herdr.exe` server;
+  `pane list` + `pane process-info`, then `agent focus`, else `tab focus`) and herdr-app
+  (`herdr-core.exe`; `ls` + `get`, then `herdr-app do agent.focus --terminal`, else
+  `pane.focus`).
+  Clicking a flyout entry leaves the flyout open (it's topmost, so
   the window comes up behind it); clicking the widget closes it. The flyout stays open while
   the mouse is over the widget, the flyout or the gap straight between them
   (`OverBoxOrFlyout`); it slides in and fades out frame by frame on `FrameClock`, like the
