@@ -96,6 +96,7 @@ check 'install: settings backed up first' eq "$(ls "$home/.claude" | grep -c '^s
 check 'install: no ~/.codex created (Codex not installed)' test ! -e "$home/.codex"
 check 'install: no Codex message' eq "$(grep -c 'Codex asks once' "$tmp/out.txt")" 0
 check 'install: launcher made in ~/.local/bin' has "$launcher" '# AgentLine launcher, made by install.sh'
+check 'install: the tip gives the full path while agentline is not on PATH' has "$tmp/out.txt" "Try: '$launcher' status"
 # The installed pieces work together: the hook writes a session, the launcher shows it.
 printf '{"session_id":"s1","cwd":"/work/demo","hook_event_name":"UserPromptSubmit","prompt":"hi"}' \
     | env -u AGENTLINE_STATE_DIR -u XDG_DATA_HOME HOME="$home" XDG_DATA_HOME="$home/data" "$hook"
@@ -138,8 +139,9 @@ env -u DOTNET_ROOT -u XDG_CONFIG_HOME -u XDG_CACHE_HOME HOME="$home" XDG_DATA_HO
 cp "$home/.claude/settings.json" "$tmp/installed.json"
 cp "$launcher" "$tmp/launcher"
 sleep 1.1
-install_sh -y
+PATH="$home/.local/bin:$PATH" install_sh -y
 check 'reinstall: exit code 0' eq $? 0
+check 'reinstall: the tip is plain agentline once it is on PATH' has "$tmp/out.txt" 'Try: agentline status'
 check 'reinstall: settings unchanged, no new backup' \
     eq "$(cmp -s "$tmp/installed.json" "$home/.claude/settings.json" && echo same)$(ls "$home/.claude" | grep -c agentline-backup)" same1
 check 'reinstall: same launcher' cmp -s "$tmp/launcher" "$launcher"

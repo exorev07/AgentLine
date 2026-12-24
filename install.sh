@@ -326,11 +326,16 @@ if [ $started -eq 1 ]; then echo 'Started AgentLine. It starts at login (turn th
 echo 'New Claude Code and Codex sessions will pick up the hooks (restart running ones).'
 if codex_applies install; then echo 'Codex asks once to trust the new hooks: choose Trust all.'; fi
 echo "State files appear in: $install_dir/state"
-if [ -n "${XDG_CURRENT_DESKTOP:-}" ] && [[ ${XDG_CURRENT_DESKTOP} == *XFCE* ]]; then
-    echo 'To show the widget in the panel (with xfce4-genmon-plugin): agentline panel-widget add'
-fi
-if [ $make_launcher -eq 1 ]; then
-    echo 'Try: agentline status   (agentline status --json for Waybar)'
+# The command to type for the tips below. Plain agentline only when this terminal finds the
+# launcher: ~/.local/bin, when it was only just made, is not on PATH until the next login.
+if [ $make_launcher -eq 0 ]; then
+    command="DOTNET_ROOT=$(quoted "$dotnet_root") $(quoted "$app_exe")"
+elif [ "$(command -v agentline || true)" -ef "$launcher" ]; then
+    command=agentline
 else
-    echo "Try: DOTNET_ROOT=$(quoted "$dotnet_root") $(quoted "$app_exe") status"
+    command=$(quoted "$launcher")
 fi
+if [ -n "${XDG_CURRENT_DESKTOP:-}" ] && [[ ${XDG_CURRENT_DESKTOP} == *XFCE* ]]; then
+    echo "To show the widget in the panel (with xfce4-genmon-plugin): $command panel-widget add"
+fi
+echo "Try: $command status   (add --json for Waybar)"

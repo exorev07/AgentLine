@@ -161,6 +161,13 @@ check 'invalid JSON: exit code 1' eq $? 1
 check 'invalid JSON: file left byte for byte' cmp -s "$tmp/broken.json" "$home/.claude/settings.json"
 check 'invalid JSON: no backup of it' eq "$(count "$home/.claude" '*.agentline-backup-*')" 0
 check 'invalid JSON: the reason is in error.log' grep -q 'Claude Code hooks' "$home/.local/share/AgentLine/error.log"
+log=$home/.local/share/AgentLine/error.log
+check 'error.log: only the user can read it' eq "$(stat -c %a "$log")" 600
+# One an older version left open to others, and big enough to be set aside: both end up private.
+head -c 110000 /dev/zero | tr '\0' x > "$log"
+chmod 644 "$log"
+app --install-hooks 2> /dev/null
+check 'error.log: an open one is closed, also when set aside' eq "$(stat -c %a "$log" "${log%.log}.old.log" | xargs)" '600 600'
 check 'invalid JSON: the other agent is still set up' is_true "$home/.codex/hooks.json" 'j["theme"] == "dark" and len(j["hooks"]) == 10'
 printf '{"hooks": ["not", "an", "object"]}' > "$home/.claude/settings.json"
 cp "$home/.claude/settings.json" "$tmp/odd.json"
