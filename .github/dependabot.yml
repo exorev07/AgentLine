@@ -1,0 +1,15 @@
+# Dependabot keeps the GitHub Actions in .github/workflows up to date.
+# The workflows pin each action to an exact commit (safer than a tag, which its owner can
+# move), so they never update by themselves. Once a month Dependabot looks for newer
+# releases and opens one pull request that moves the pins, keeping the "# vX.Y.Z" comments
+# in step. Nothing changes until that pull request is merged.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns:
+          - "*"
