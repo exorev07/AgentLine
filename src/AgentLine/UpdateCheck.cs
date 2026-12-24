@@ -139,13 +139,8 @@ public sealed class UpdateCheck : IDisposable
             if (!IsNewer(latest.ToString(3), CurrentVersion))
                 return new Outcome(Result.UpToDate);
 
-            // Only a page of the repository's own releases is ever opened.
-            string url = AppMenu.RepositoryUrl + "/releases/latest";
-            if (root.TryGetProperty("html_url", out JsonElement page) && page.ValueKind == JsonValueKind.String
-                && page.GetString() is string pageUrl
-                && pageUrl.StartsWith(AppMenu.RepositoryUrl + "/releases/", StringComparison.OrdinalIgnoreCase))
-                url = pageUrl;
-            return new Outcome(Result.NewVersion, latest.ToString(3), url);
+            // The page to open is always the repository's own, never an address from the reply.
+            return new Outcome(Result.NewVersion, latest.ToString(3), AppMenu.RepositoryUrl + "/releases/latest");
         }
         catch (Exception)
         {

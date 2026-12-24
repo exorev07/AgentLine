@@ -90,7 +90,7 @@ half-written), and deleted when the session ends.
 | `action` | Display text, one line, at most 120 characters. The widget cuts it to fit; the hover panel shows up to two lines. |
 | `project` | Folder name of the project (not the full path). |
 | `model` | Model id, e.g. `claude-opus-5-5` or `gpt-6.3-astra`, as the agent reports it. `""` until known. The app shortens it to `Opus 5.5` / `GPT-6.3 Astra`. |
-| `cwd` | Full working directory. Stays on this machine; for the app's own use. |
+| `cwd` | Full working directory (at most 1024 characters). Stays on this machine; for the app's own use. |
 | `event` | Last hook event, for debugging. |
 | `session_started_at` | When this file was first written. UTC, ISO 8601. |
 | `turn_started_at` | When the current prompt was sent. The app shows elapsed time from here. |
@@ -102,7 +102,7 @@ half-written), and deleted when the session ends.
 | `agent_start_ticks`, `agent_boot_id` | Linux only: that process's start in clock ticks after boot (field 22 of `/proc/<pid>/stat`) and the boot's id (`/proc/sys/kernel/random/boot_id`). On Linux `agent_started_at` is worked out from the boot time, which moves when the clock is stepped, so the app compares these instead when a file has them. |
 | `mode` | The permission mode as display text (`Accept edits`, `Plan mode`, `Bypass permissions`, `Don't ask`, `Auto mode`; a new mode by its own name), `""` for the default mode or when not known. From `permission_mode`, which most events carry; an event without it keeps the last value. |
 | `turn_tool_calls` | Tool calls this turn: +1 on every `PreToolUse`, 0 on a new turn, kept by a mid-turn message and after the turn ends. |
-| `turn_files` | The distinct files edited this turn (`Edit`, `MultiEdit`, `Write`, `NotebookEdit`; Codex's `apply_patch`, every file it names, relative paths made full from `cwd`; paths compared ignoring case and slash style), at most 200. Reset like `turn_tool_calls`. The app shows the count, and the file names (not the folders) after `Done` / `Stopped`. |
+| `turn_files` | The distinct files edited this turn (`Edit`, `MultiEdit`, `Write`, `NotebookEdit`; Codex's `apply_patch`, every file it names, relative paths made full from `cwd`; paths compared ignoring case and slash style), at most 200, each at most its last 500 characters. Reset like `turn_tool_calls`. The app shows the count, and the file names (not the folders) after `Done` / `Stopped`. |
 
 `mode`, `turn_tool_calls` and `turn_files` were added in AgentLine 1.1.0, `agent` and the
 `agent_pid` names in 1.2.0 (format version still 1); files from older hooks lack them, and

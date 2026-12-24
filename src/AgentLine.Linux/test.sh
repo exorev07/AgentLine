@@ -578,6 +578,47 @@ app_state=
 check 'clock step: kept by its ticks and boot id; without them, another boot or other ticks, gone' \
     eq "$(py "$tmp/status-step.json" '",".join(s["session_id"] for s in j["sessions"])')" s1
 
+# ---- Damaged state files: nulls, very long texts, far too big.
+bad_state="$tmp/bad-state"
+mkdir -p "$bad_state"
+python3 - "$bad_state" << 'EOF2'
+import datetime, json, sys
+now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+def write(name, **fields):
+    base = {"session_id": name, "agent": "claude-code", "state": "idle", "action": "Done", "project": "p", "cwd": "/w", "updated_at": now}
+    base.update(fields)
+    json.dump(base, open("%s/%s.json" % (sys.argv[1], name), "w"))
+write("nulls", session_id=None, agent=None, state=None, action=None, project=None, model=None, cwd=None, mode=None, turn_files=[None])
+write("long", action="x" * 100000, project="y" * 100000, cwd="/" + "z" * 100000)
+write("big", action="x" * 2000000)
+EOF2
+app_state=$bad_state
+app status --json > "$tmp/status-bad.json"
+app_state=
+check 'damaged state files: nulls read as empty, long texts cut, a huge file left out' \
+    is_true "$tmp/status-bad.json" 'sorted(s["session_id"] for s in j["sessions"]) == ["", "long"] and len(json.dumps(j)) < 10000'
+
+# ---- No XDG_RUNTIME_DIR: the socket's folder is in the user's home, not in /tmp.
+# A stand-in for the running app listens there; flyout must reach it.
+home="$tmp/home-run"
+mkdir -p "$home/.local/share/AgentLine/run"
+python3 - "$home/.local/share/AgentLine/run/instance.sock" > "$tmp/socket-got" << 'EOF2' &
+import socket, sys
+s = socket.socket(socket.AF_UNIX)
+s.bind(sys.argv[1])
+s.listen(1)
+s.settimeout(20)
+c = s.accept()[0]
+print(c.recv(64).decode().strip())
+c.sendall(b"ok\n")
+EOF2
+listener=$!
+for _ in $(seq 50); do [ -S "$home/.local/share/AgentLine/run/instance.sock" ] && break; sleep 0.1; done
+(unset XDG_RUNTIME_DIR; app flyout) 2> /dev/null
+check 'without XDG_RUNTIME_DIR the socket is in the home folder' eq $? 0
+wait "$listener"
+check 'and the command arrived there' eq "$(cat "$tmp/socket-got")" flyout
+
 echo
 if [ $failures -eq 0 ]; then echo 'All tests passed.'; exit 0; fi
 echo "$failures test(s) failed."

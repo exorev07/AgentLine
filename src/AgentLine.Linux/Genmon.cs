@@ -40,7 +40,7 @@ public static class Genmon
                 File.SetLastWriteTimeUtc(file, DateTime.UtcNow);   // still fresh
                 return;
             }
-            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            Instance.MakeFolder();
             File.WriteAllText(file + ".tmp", output);
             File.Move(file + ".tmp", file, overwrite: true);
         }

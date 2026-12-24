@@ -93,6 +93,20 @@ try {
     Assert-True 'file not rewritten' ((Get-Content -LiteralPath $file -Raw) -eq $before)
     Assert-True 'no new backup' ((Get-Backups).Count -eq 1)
 
+    Write-Host 'Install again with another tool''s hook after ours'
+    $j = $before | ConvertFrom-Json
+    $j.hooks.Stop = @($j.hooks.Stop) + [pscustomobject]@{ hooks = @([pscustomobject]@{ type = 'command'; command = 'later.exe' }) }
+    [IO.File]::WriteAllText($file, ($j | ConvertTo-Json -Depth 10))
+    $later = Get-Content -LiteralPath $file -Raw
+    Assert-True 'exit code 0' ((Invoke-Setup install) -eq 0)
+    Assert-True 'file not rewritten' ((Get-Content -LiteralPath $file -Raw) -eq $later)
+    $changed = $later.Replace('"timeout":  10', '"timeout":  9').Replace('"timeout": 10', '"timeout": 9')
+    [IO.File]::WriteAllText($file, $changed)
+    Assert-True 'an entry that differs is put right' ((Invoke-Setup install) -eq 0 -and $changed -ne $later -and
+        (Get-Content -LiteralPath $file -Raw | ConvertFrom-Json).hooks.Stop[1].hooks[0].timeout -eq 10)
+    Get-Backups | Select-Object -Skip 1 | Remove-Item
+    [IO.File]::WriteAllText($file, $before)
+
     Write-Host 'Remove'
     Start-Sleep -Seconds 1
     Assert-True 'exit code 0' ((Invoke-Setup remove) -eq 0)

@@ -515,6 +515,25 @@ try {
     Assert-State 'claude code ignores Codex-only events (--agent claude-code works too)' 'working' 'Thinking'
     Send-Event @{ hook_event_name = 'SessionEnd'; reason = 'exit' }
 
+    Write-Host 'Hostile input'
+    $hookArgs = @('--agent', 'codex')
+    $file = Join-Path $stateDir "codex-$sid.json"
+    $watch = [Diagnostics.Stopwatch]::StartNew()
+    Send-Event @{ hook_event_name = 'PreToolUse'; turn_id = 't9'; tool_name = 'apply_patch'
+        tool_input = @{ command = "*** Begin Patch`n*** Add File: a$(' ' * 40000)b.txt  `r`n+x`n*** End Patch" } }
+    Assert-State 'codex: patch file name with 40,000 spaces' 'working' 'Writing a b.txt'
+    Assert-True 'and it is quick' ($watch.Elapsed.TotalSeconds -lt 5)
+    Send-Event @{ hook_event_name = 'SessionEnd' }
+    $hookArgs = @()
+    $file = Join-Path $stateDir "$sid.json"
+    $long = 'x' * 100000
+    Send-Event @{ hook_event_name = 'PreToolUse'; prompt_id = $long; permission_mode = $long; cwd = "C:\$long"
+        tool_name = 'Write'; tool_input = @{ file_path = "C:\$long\end.txt" } }
+    $s = Get-State
+    Assert-True 'very long texts are cut' ((Get-Item $file).Length -lt 5000 -and $s.project.Length -le 120 -and $s.cwd.Length -le 1024)
+    Assert-True 'a cut path keeps the file name' (@($s.turn_files)[0].EndsWith('\end.txt'))
+    Send-Event @{ hook_event_name = 'SessionEnd'; reason = 'exit' }
+
     $hookArgs = @('--agent', 'someone-else')
     Send-Event @{ hook_event_name = 'UserPromptSubmit'; prompt = 'hi' }
     Assert-True 'unknown agent writes nothing' (@(Get-ChildItem $stateDir -Filter *.json).Count -eq 0)

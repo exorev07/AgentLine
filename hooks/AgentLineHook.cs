@@ -48,6 +48,12 @@ static class AgentLineHook
     const int MaxActionLength = 120;   // the hover panel shows up to 2 lines of it
     const int MaxModelLength = 60;
     const int MaxTurnFiles = 200;      // edited files remembered per turn (only their count is shown)
+    // Limits for the other texts an event brings, far above anything real. Without them one odd
+    // path could make a state file of many MB, which the app would then have to read and draw.
+    const int MaxProjectLength = 120;
+    const int MaxCwdLength = 1024;
+    const int MaxFileLength = 500;     // each remembered file; the end is kept, as it has the name
+    const int MaxPromptIdLength = 200;
     // The "..." character as one symbol. Written as a code so this file stays plain
     // ASCII, which the built-in compiler reads the same way on every system.
     const char Ellipsis = (char)0x2026;
@@ -229,6 +235,7 @@ static class AgentLineHook
         // Claude Code calls it prompt_id, Codex turn_id; stored as prompt_id either way.
         string oldPromptId = Carry(old, "prompt_id", "");
         string promptId = GetString(evt, codex ? "turn_id" : "prompt_id");
+        if (promptId.Length > MaxPromptIdLength) promptId = promptId.Substring(0, MaxPromptIdLength);
         if (promptId.Length == 0) promptId = oldPromptId;
         // The agent's process this session runs in, so the app can tell when it has gone
         // (terminal closed with X, crash: SessionEnd never runs then). Looked up on every
@@ -456,9 +463,9 @@ static class AgentLineHook
         output["session_id"] = sessionId;
         output["state"] = state;
         output["action"] = LimitText(action, MaxActionLength);
-        output["project"] = Leaf(projectDir);
+        output["project"] = LimitText(Leaf(projectDir), MaxProjectLength);
         output["model"] = LimitText(model, MaxModelLength);
-        output["cwd"] = cwd;
+        output["cwd"] = cwd.Length > MaxCwdLength ? cwd.Substring(0, MaxCwdLength) : cwd;
         output["event"] = eventName;
         output["session_started_at"] = sessionStartedAt;
         output["turn_started_at"] = turnStartedAt;
@@ -555,6 +562,7 @@ static class AgentLineHook
     static void AddFile(List<string> files, string file)
     {
         if (file.Length == 0 || files.Count >= MaxTurnFiles) return;
+        file = CutFile(file);
         foreach (string f in files)
         {
             if (string.Equals(f, file, StringComparison.Ordinal)) return;
@@ -565,6 +573,7 @@ static class AgentLineHook
     static void AddFile(List<string> files, string file)
     {
         if (file.Length == 0 || files.Count >= MaxTurnFiles) return;
+        file = CutFile(file);
         string key = file.Replace('/', '\\');
         foreach (string f in files)
         {
@@ -573,6 +582,11 @@ static class AgentLineHook
         files.Add(file);
     }
 #endif
+
+    static string CutFile(string file)
+    {
+        return file.Length > MaxFileLength ? file.Substring(file.Length - MaxFileLength) : file;
+    }
 
     // ------------------------------------------------------------ Codex patches
 
@@ -595,15 +609,24 @@ static class AgentLineHook
         return text.Length > 0 ? text : GetString(input, "input");
     }
 
+    // Plain text search, not a regular expression: one that also trims the spaces took 18 s on
+    // a name with 20,000 spaces in it, and Codex waits for the hook.
     static List<PatchFile> PatchFiles(string patch)
     {
         var list = new List<PatchFile>();
-        foreach (Match m in Regex.Matches(patch, @"^\*\*\* (Add|Update|Delete) File: *(.+?) *\r?$", RegexOptions.Multiline))
+        foreach (string line in patch.Split('\n'))
         {
-            var p = new PatchFile();
-            p.Kind = m.Groups[1].Value;
-            p.Path = m.Groups[2].Value;
-            list.Add(p);
+            if (!line.StartsWith("*** ", StringComparison.Ordinal)) continue;
+            foreach (string kind in new[] { "Add", "Update", "Delete" })
+            {
+                string start = "*** " + kind + " File:";
+                if (!line.StartsWith(start, StringComparison.Ordinal)) continue;
+                var p = new PatchFile();
+                p.Kind = kind;
+                p.Path = line.Substring(start.Length).TrimEnd('\r').Trim(' ');
+                if (p.Path.Length > 0) list.Add(p);
+                break;
+            }
         }
         return list;
     }
@@ -632,6 +655,7 @@ static class AgentLineHook
             case "dontAsk":           return "Don't ask";
             case "auto":              return "Auto mode";
         }
+        if (mode.Length > 60) mode = mode.Substring(0, 60);   // only 30 characters are kept below
         string spaced = Regex.Replace(mode, "([a-z])([A-Z])", "$1 $2").ToLowerInvariant();
         return LimitText(char.ToUpperInvariant(spaced[0]) + spaced.Substring(1), 30);
     }
@@ -1305,7 +1329,7 @@ static class AgentLineHook
         foreach (object item in items)
         {
             string text = item as string;
-            if (text != null && list.Count < MaxTurnFiles) list.Add(text);
+            if (text != null && list.Count < MaxTurnFiles) list.Add(CutFile(text));
         }
         return list;
     }

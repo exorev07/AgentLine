@@ -252,6 +252,11 @@ public static class HookSetup
         else
             throw new InvalidDataException($"\"hooks\" in {path} is not an object; left untouched.");
 
+        // Already as wanted, wherever ours stand among the user's own hooks: removing and adding
+        // them again would move them to the end, and so rewrite the file for nothing.
+        if (install && AlreadyInstalled(hooks, target))
+            return false;
+
         RemoveOurs(hooks);
         if (install)
         {
@@ -359,8 +364,25 @@ public static class HookSetup
         && v.TryGetValue(out string? command)
         && command.Contains(Marker, StringComparison.OrdinalIgnoreCase);
 
-    // Appends our entry to the event's list, after any hooks the user already has there.
-    private static void AddOurs(JsonObject hooks, string evt, Target target)
+    // True when each of the target's events has our entry exactly once, just as AddOurs would
+    // write it, and no other event has one.
+    private static bool AlreadyInstalled(JsonObject hooks, Target target)
+    {
+        foreach (string evt in hooks.Select(p => p.Key).Union(target.Events))
+        {
+            var ours = (hooks[evt] as JsonArray ?? new JsonArray())
+                .Where(g => g is JsonObject group && group["hooks"] is JsonArray inner && inner.Any(IsOurs))
+                .ToList();
+            bool asWanted = target.Events.Contains(evt)
+                ? ours.Count == 1 && JsonNode.DeepEquals(ours[0], OurEntry(evt, target))
+                : ours.Count == 0;
+            if (!asWanted)
+                return false;
+        }
+        return true;
+    }
+
+    private static JsonObject OurEntry(string evt, Target target)
     {
         var entry = new JsonObject();
         if (target.ToolEvents.Contains(evt))
@@ -371,7 +393,13 @@ public static class HookSetup
             ["command"] = target.Command,
             ["timeout"] = target.Timeout(evt),
         });
+        return entry;
+    }
 
+    // Appends our entry to the event's list, after any hooks the user already has there.
+    private static void AddOurs(JsonObject hooks, string evt, Target target)
+    {
+        JsonObject entry = OurEntry(evt, target);
         if (hooks[evt] is JsonArray groups)
             groups.Add(entry);
         else if (hooks[evt] is null)

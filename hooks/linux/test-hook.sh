@@ -641,6 +641,22 @@ send '"hook_event_name":"PostModelRequest","status":"failed"'
 check_state 'claude code ignores Codex-only events (--agent claude-code works too)' working Thinking
 send '"hook_event_name":"SessionEnd","reason":"exit"'
 
+hook_args=(--agent codex)
+file=$state_dir/codex-$sid.json
+spaces=$(printf '%40000s' '')
+SECONDS=0
+send '"hook_event_name":"PreToolUse","turn_id":"t9","tool_name":"apply_patch","tool_input":{"command":"*** Begin Patch\n*** Add File: a'"$spaces"'b.txt  \r\n+x\n*** End Patch"}'
+check_state 'codex: patch file name with 40,000 spaces' working 'Writing a b.txt'
+check 'and it is quick' [ $SECONDS -lt 5 ]
+send '"hook_event_name":"SessionEnd"'
+hook_args=()
+file=$state_dir/$sid.json
+long=$(printf '%100000s' '' | tr ' ' x)
+send '"hook_event_name":"PreToolUse","prompt_id":"'"$long"'","permission_mode":"'"$long"'","cwd":"/'"$long"'","tool_name":"Write","tool_input":{"file_path":"/'"$long"'/end.txt"}'
+check 'very long texts are cut' eq "$(val 'len(json.dumps(s)) < 5000 and len(s["project"]) <= 120 and len(s["cwd"]) <= 1024')" true
+check 'a cut path keeps the file name' eq "$(val 's["turn_files"][0].endswith("/end.txt")')" true
+send '"hook_event_name":"SessionEnd","reason":"exit"'
+
 hook_args=(--agent someone-else)
 send '"hook_event_name":"UserPromptSubmit","prompt":"hi"'
 check 'unknown agent writes nothing' eq "$(count_files '*.json')" 0

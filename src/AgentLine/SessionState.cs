@@ -193,12 +193,22 @@ public sealed class SessionState
         _ => 2,
     };
 
-    /// <summary>Reads one state file, or returns null if it can't be read or parsed.</summary>
+    // The hook keeps its files far below this (its longest texts are limited); a bigger one
+    // isn't a state file, and reading it would hold up the taskbar.
+    private const long MaxFileSize = 1024 * 1024;
+
+    /// <summary>
+    /// Reads one state file, or returns null if it can't be read or parsed, or is far too big.
+    /// </summary>
     public static SessionState? TryLoad(string file)
     {
         try
         {
-            return JsonSerializer.Deserialize<SessionState>(File.ReadAllText(file));
+            if (new FileInfo(file).Length > MaxFileSize)
+                return null;
+            SessionState? session = JsonSerializer.Deserialize<SessionState>(File.ReadAllText(file));
+            session?.Tidy();
+            return session;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {
@@ -206,5 +216,26 @@ public sealed class SessionState
             // listing and reading.
             return null;
         }
+    }
+
+    // A null in the file is stored even in a property that isn't nullable (JsonSerializer
+    // doesn't check), and would throw wherever the text is used: put the usual value back. Very
+    // long texts are cut, as laying one out holds up the taskbar for seconds. The hook writes
+    // neither, but a file from an older hook, or a damaged one, can hold them.
+    private void Tidy()
+    {
+        SessionId = Limit(SessionId, 200);
+        Agent = Agent is null ? Agents.ClaudeCode : Limit(Agent, 50);
+        State = State is null ? "idle" : Limit(State, 50);
+        Action = Limit(Action, 300);
+        Project = Limit(Project, 200);
+        Model = Limit(Model, 200);
+        Cwd = Limit(Cwd, 2000);
+        Mode = Limit(Mode, 100);
+        // The end of a path is kept: it has the file's name.
+        TurnFiles = TurnFiles?.Select(f => f is { Length: > 500 } ? f[^500..] : f ?? "").ToList();
+
+        static string Limit(string? text, int max) =>
+            text is null ? "" : text.Length > max ? text[..max] : text;
     }
 }

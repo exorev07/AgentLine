@@ -9,6 +9,8 @@ namespace AgentLine;
 /// over. The commands use the same socket: `agentline flyout` asks the running app to open (or
 /// close) its hover panel, `agentline settings` to show its settings, `agentline --exit` to quit.
 /// Each message is one word and a newline; the app answers "ok".
+/// Without XDG_RUNTIME_DIR the socket goes in AgentLine's own folder in the user's home, never in
+/// /tmp: any user can make a folder there first, and point the files AgentLine writes elsewhere.
 /// </summary>
 public static class Instance
 {
@@ -16,10 +18,19 @@ public static class Instance
     {
         get
         {
-            string runtime = Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR") is { Length: > 0 } r && r.StartsWith('/')
-                ? r : Path.Combine(Path.GetTempPath(), "agentline-" + Environment.UserName);
-            return Path.Combine(runtime, "agentline", "instance.sock");
+            string folder = Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR") is { Length: > 0 } r && r.StartsWith('/')
+                ? Path.Combine(r, "agentline") : Path.Combine(ErrorLog.Folder, "run");
+            return Path.Combine(folder, "instance.sock");
         }
+    }
+
+    /// <summary>Makes the socket's folder, open to this user alone, if it isn't there.</summary>
+    public static void MakeFolder()
+    {
+        string folder = Path.GetDirectoryName(SocketPath)!;
+        if (OperatingSystem.IsWindows())   // never: it tells the platform analyzer (CA1416) so
+            throw new PlatformNotSupportedException();
+        Directory.CreateDirectory(folder, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
     }
 
     /// <summary>Sends a command to the running app. False when none is running.</summary>
@@ -53,7 +64,7 @@ public static class Instance
             for (int i = 0; i < 50 && Send("ping", 200); i++)
                 Thread.Sleep(100);
         }
-        Directory.CreateDirectory(Path.GetDirectoryName(SocketPath)!);
+        MakeFolder();
         File.Delete(SocketPath);   // left by one that crashed
         var listener = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
         listener.Bind(new UnixDomainSocketEndPoint(SocketPath));
