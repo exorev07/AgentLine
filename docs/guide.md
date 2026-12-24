@@ -236,8 +236,10 @@ shown as `~`. For questions, use [Discussions](https://github.com/exorev07/Agent
 - **Windows Terminal tabs** are found by name. When two tabs share a name, a profile has a fixed tab title,
   or the session is in a split pane that isn't focused, AgentLine brings up the window and leaves the tab as
   it is.
-- **herdr in a terminal:** with several herdr windows open, AgentLine brings up the first one it finds,
-  which may not be the one showing the session. herdr itself still switches to the session's pane.
+- **herdr in a terminal:** with several herdr windows open, AgentLine brings up the one where you started
+  the session's herdr (`herdr --session <name>`). If you closed that one and opened herdr again, it brings
+  up the first herdr window it finds, which may not be the one showing the session. herdr itself still
+  switches to the session's pane.
 
 ## Privacy in detail
 

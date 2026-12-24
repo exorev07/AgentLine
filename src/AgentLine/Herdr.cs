@@ -88,7 +88,25 @@ public static class Herdr
     public static List<int> WindowProcesses(Server server, Dictionary<int, (int Parent, string Name)> processes)
     {
         string name = server.Kind == Kind.Terminal ? TerminalExe : AppExe;
-        return processes.Where(p => p.Key != server.Pid && Is(p.Value.Name, name)).Select(p => p.Key).ToList();
+        List<int> result = processes.Where(p => p.Key != server.Pid && Is(p.Value.Name, name)).Select(p => p.Key).ToList();
+
+        // herdr in a terminal: each herdr session has its own server, started as a child of the
+        // first herdr screen opened for it (seen with herdr 0.9.5). With screens of several
+        // sessions open, that one shows this session: put it first. (Opened after that one was
+        // closed, a screen can't be told apart from the others' screens: then the first found.)
+        if (server.Kind == Kind.Terminal && processes.TryGetValue(server.Pid, out var info)
+            && result.Contains(info.Parent))
+        {
+            // Windows reuses process ids: the parent must have started before the server.
+            DateTime? parentStarted = TerminalWindow.StartTime(info.Parent);
+            DateTime? serverStarted = TerminalWindow.StartTime(server.Pid);
+            if (parentStarted != null && serverStarted != null && parentStarted <= serverStarted)
+            {
+                result.Remove(info.Parent);
+                result.Insert(0, info.Parent);
+            }
+        }
+        return result;
     }
 
     /// <summary>
