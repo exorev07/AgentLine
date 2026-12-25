@@ -242,6 +242,9 @@ shown as `~`. For questions, use [Discussions](https://github.com/exorev07/Agent
   AgentLine brings up one showing the session's herdr session. If you opened that window after closing the
   one you started the session in, the first click can take a moment longer while AgentLine asks herdr where
   the session is. Two windows of the same herdr session show the same thing: AgentLine brings up either.
+- **A terminal run as administrator:** clicking a session brings up its window, but in herdr the pane stays
+  as it is: Windows doesn't let ordinary programs like AgentLine control programs run as administrator, and
+  herdr refuses them. Start the terminal normally to have AgentLine switch to the session.
 - **Orca:** clicking a session brings up Orca's window, also after Orca was closed and reopened (its
   terminals keep running meanwhile), and switches to the session's terminal, found by its title as in
   Windows Terminal: when two of Orca's terminals share a title, Orca stays on the one it shows.
