@@ -706,7 +706,7 @@ public partial class SettingsWindow : FluentWindow
         Credit("AgentLine", "Free and open source under the MIT License.", "AgentLine-LICENSE.txt");
         Credit("WPF-UI", "Windows 11 style controls for this window. MIT License, by Leszek Pomianowski "
             + "and WPF UI contributors.", "WPF-UI-LICENSE.txt");
-        Credit("JetBrains Mono", "The font of the elapsed time. SIL Open Font License 1.1, by The JetBrains "
+        Credit("JetBrains Mono", "The font of the second line: project, model and time. SIL Open Font License 1.1, by The JetBrains "
             + "Mono Project Authors.", "JetBrainsMono-OFL.txt");
         Credit(".NET", "The runtime AgentLine is built on (WPF included), installed with it. MIT License, "
             + "by the .NET Foundation and contributors.", "DotNet-LICENSE.txt");
