@@ -224,8 +224,8 @@ public static class PanelWidget
     /// and a panel that isn't running reads the change when it next starts. The restart sometimes
     /// leaves no panel at all: the new one finds the old one still there and quits ("There is
     /// already a running instance", 3 restarts in 6 on XFCE 4.18 in WSL, the same without
-    /// AgentLine). Either way that shows within 0.2 s, so after 3 s without a new panel one is
-    /// started, the way the session starts it.
+    /// AgentLine). Either way that shows within 0.2 s, so after 3 s without a new panel that
+    /// stays, one is started, the way the session starts it.
     /// </summary>
     private static void RestartPanel()
     {
@@ -239,8 +239,17 @@ public static class PanelWidget
         for (int i = 0; i < 30; i++)
         {
             Thread.Sleep(100);
-            if (PanelProcesses().Any(p => !before.Contains(p)))
-                return;   // restarted
+            // The old panel starts the new one just before it ends, and a new one that starts
+            // while the old still owns the panel's D-Bus name quits at once ("There is already a
+            // running instance"). So the restart worked only once every old panel has ended and
+            // a new one is still running a moment later.
+            List<int> now = PanelProcesses();
+            if (now.Count > 0 && !now.Any(before.Contains))
+            {
+                Thread.Sleep(500);
+                if (PanelProcesses().Count > 0)
+                    return;   // restarted
+            }
         }
         if (PanelProcesses().Count > 0)
             return;   // the old one still runs: nothing was lost

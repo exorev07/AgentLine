@@ -537,6 +537,10 @@ out=$(FAKE_PANEL_LOSE=1 app panel-widget add 2>&1)
 check 'panel: a restart that loses the panel: started again' \
     eq "$(tr '\n' ' ' < "$tmp/panel.log")$(panels)" '-r start 1'
 check 'panel: a restart that loses the panel: says so' has_text "$out" 'started again'
+: > "$tmp/panel.log"
+out=$(FAKE_PANEL_RACE=1 app panel-widget remove 2>&1)
+check 'panel: a new panel that quits at once: not taken for the restart, started again' \
+    eq "$(tr '\n' ' ' < "$tmp/panel.log")$(panels)" '-r --doomed start 1'
 for p in $(cat "$tmp/panel.pids"); do kill -9 "$p" 2> /dev/null; done
 
 echo 'AgentLine on Linux: the tray icon setting and the applications menu entry'
