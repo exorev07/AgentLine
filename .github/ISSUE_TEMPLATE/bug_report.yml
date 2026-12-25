@@ -54,6 +54,7 @@ body:
       options:
         - Claude Code
         - Codex
+        - Antigravity
     validations:
       required: true
 

@@ -23,6 +23,7 @@
     <SolidColorBrush x:Key="AccentBrush" Color="#6650c9"/>
     <SolidColorBrush x:Key="ClaudeCodeWorkingBrush" Color="#c15f3c"/>
     <SolidColorBrush x:Key="CodexWorkingBrush" Color="#3b5bdb"/>
+    <SolidColorBrush x:Key="AntigravityWorkingBrush" Color="#0b7d42"/>
     <SolidColorBrush x:Key="NeedsYouBrush" Color="#9a6212"/>
     <SolidColorBrush x:Key="AlertBrush" Color="#b3203a"/>          <!-- crimson: settings banner when the widget is hidden -->
     <SolidColorBrush x:Key="IdleBrush" Color="#7f7f7c"/>

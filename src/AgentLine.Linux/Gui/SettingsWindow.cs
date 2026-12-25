@@ -118,8 +118,7 @@ public sealed class SettingsWindow : Window
         var addHooks = new Button { Content = "Add hooks" };
         addHooks.Click += (_, _) =>
         {
-            var (claude, codex) = HookSetup.AddForInstalledAgents();
-            _hookStatus!.Text = $"Claude Code: {Outcome(claude)}. Codex: {Outcome(codex)}.";
+            _hookStatus!.Text = Outcomes(HookSetup.AddForInstalledAgents());
         };
         // Two clicks to remove, the second within a few seconds; it keeps its width when it asks,
         // so the buttons beside it don't move under the pointer.
@@ -143,8 +142,7 @@ public sealed class SettingsWindow : Window
             disarm.Stop();
             _removeArmed = false;
             _removeHooks!.Content = "Remove hooks";
-            var (claude, codex) = HookSetup.RemoveFromAgents();
-            _hookStatus!.Text = $"Claude Code: {Outcome(claude)}. Codex: {Outcome(codex)}.";
+            _hookStatus!.Text = Outcomes(HookSetup.RemoveFromAgents());
         };
         var logs = new Button { Content = "View logs" };
         logs.Click += (_, _) => _app.ViewLogs();
@@ -161,7 +159,7 @@ public sealed class SettingsWindow : Window
             ("JetBrains Mono (SIL Open Font License 1.1)", "https://github.com/JetBrains/JetBrainsMono/blob/master/OFL.txt"),
             ("Avalonia (MIT)", "https://github.com/AvaloniaUI/Avalonia/blob/master/licence.md"),
             ("Tmds.DBus (MIT)", "https://github.com/tmds/Tmds.DBus/blob/main/LICENSE"),
-            ("Claude and OpenAI logos: trademarks of Anthropic and OpenAI, not covered by AgentLine's licence", Gui.App.RepositoryUrl + "#licence-and-credits"),
+            ("Claude, OpenAI and Antigravity logos: trademarks of Anthropic, OpenAI and Google, not covered by AgentLine's licence", Gui.App.RepositoryUrl + "#licence-and-credits"),
         })
         {
             var link = new Button
@@ -180,6 +178,10 @@ public sealed class SettingsWindow : Window
         Content = _scroll;
     }
 
+    // "Claude Code: added. Codex: not installed. ..."
+    private static string Outcomes(IReadOnlyList<(string Agent, HookSetup.Outcome Outcome)> results) =>
+        string.Join(" ", results.Select(r => $"{r.Agent}: {Outcome(r.Outcome)}."));
+
     private static string Outcome(HookSetup.Outcome o) => o switch
     {
         HookSetup.Outcome.Added => "added",
@@ -195,10 +197,10 @@ public sealed class SettingsWindow : Window
     {
         bool testing = Environment.GetEnvironmentVariable("AGENTLINE_STATE_DIR") is { Length: > 0 };
         if (!testing && !File.Exists(HookSetup.HookExe))
-            return "The hook program isn't installed: run install.sh again to add it, then restart Claude Code or Codex.";
+            return "The hook program isn't installed: run install.sh again to add it, then restart Claude Code, Codex or Antigravity.";
         List<SessionState> sessions = Sessions.Load(clearDead: false).Where(s => s.UpdatedAt != null).ToList();
         if (sessions.Count == 0)
-            return "No Claude Code or Codex session is open. Start one and its last event shows here. "
+            return "No Claude Code, Codex or Antigravity session is open. Start one and its last event shows here. "
                 + "A session that was already open when the hooks were installed needs a restart. "
                 + "Codex asks once to trust AgentLine's hooks: choose Trust all.";
         var now = DateTimeOffset.UtcNow;

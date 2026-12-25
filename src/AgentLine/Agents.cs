@@ -10,11 +10,13 @@ public static class Agents
 {
     public const string ClaudeCode = "claude-code";
     public const string Codex = "codex";
+    public const string Antigravity = "antigravity";
 
     /// <summary>The agent's name in notifications, e.g. "Codex".</summary>
     public static string DisplayName(string agent) => agent switch
     {
         Codex => "Codex",
+        Antigravity => "Antigravity",
         _ => "Claude Code",
     };
 
@@ -25,6 +27,7 @@ public static class Agents
     public static string LogoKey(string agent) => agent switch
     {
         Codex => "OpenAILogo",
+        Antigravity => "AntigravityLogo",
         _ => "ClaudeLogo",
     };
 
@@ -35,6 +38,7 @@ public static class Agents
     public static string WorkingBrushKey(string agent) => agent switch
     {
         Codex => "CodexWorkingBrush",
+        Antigravity => "AntigravityWorkingBrush",
         _ => "ClaudeCodeWorkingBrush",
     };
 }

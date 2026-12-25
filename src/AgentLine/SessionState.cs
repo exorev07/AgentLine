@@ -28,7 +28,7 @@ public sealed class SessionState
 
     [JsonPropertyName("session_id")] public string SessionId { get; set; } = "";
     /// <summary>
-    /// Which coding agent the session belongs to: "claude-code" or "codex". Files from before
+    /// Which coding agent the session belongs to: "claude-code", "codex" or "antigravity". Files from before
     /// AgentLine 1.2.0 have no such field; they are all Claude Code's.
     /// </summary>
     [JsonPropertyName("agent")] public string Agent { get; set; } = Agents.ClaudeCode;

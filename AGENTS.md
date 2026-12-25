@@ -12,18 +12,21 @@ fix).
 
 A Windows 11 taskbar widget that shows the live state of coding agent sessions: working /
 needs you / idle, the current action, project, model and elapsed time. C# / WPF on .NET 10.
-Claude Code and Codex are supported; other coding agents (Gemini CLI, Antigravity, ...) are
-planned, each through the hook writing the same state files. Keep the app agent-neutral:
+Claude Code, Codex and the Antigravity CLI are supported; other coding agents (Gemini CLI, ...)
+are planned, each through the hook writing the same state files. Keep the app agent-neutral:
 anything specific to one tool belongs in the hook, not the app. The app knows only each
 agent's name, logo and working colour (`Agents.cs`).
 
 ## Architecture
 
-- **Data:** the agents' hooks run `agentline-hook.exe` (Codex with `--agent codex`), which
-  writes `%LOCALAPPDATA%\AgentLine\state\<session_id>.json` (Codex: `codex-<session_id>.json`);
-  the app watches that folder (`SessionStore.cs`). That folder is the only thing the hook and
-  the app share. `HookSetup.cs` adds the entries to `~/.claude/settings.json` and, when Codex
-  is installed, `~/.codex/hooks.json`. It recognises its own entries by their command, so
+- **Data:** the agents' hooks run `agentline-hook.exe` (Codex with `--agent codex`, Antigravity
+  with `--agent antigravity --event <Event>`), which writes
+  `%LOCALAPPDATA%\AgentLine\state\<session_id>.json` (Codex: `codex-<session_id>.json`,
+  Antigravity: `antigravity-<conversationId>.json`); the app watches that folder
+  (`SessionStore.cs`). That folder is the only thing the hook and the app share. `HookSetup.cs`
+  adds the entries to `~/.claude/settings.json` and, when installed, Codex's
+  `~/.codex/hooks.json` and Antigravity's `~/.gemini/config/hooks.json` (its own group,
+  `agentline`). It recognises its own entries by their command, so
   never change any agent's hook command: existing installs would be left with two entries
   until they reinstall (and Codex would ask to trust them again, see below).
 - **Hooks used, Claude Code:** SessionStart, UserPromptSubmit, PreToolUse, PermissionRequest,
@@ -36,6 +39,13 @@ agent's name, logo and working colour (`Agents.cs`).
   shared background daemon, not in the session's terminal, so the hook finds the terminal's
   `codex.exe` by elimination (`FindCodexProcess`; hooks/README.md). Test with real processes,
   not only fake state files: fakes have no process tree.
+- **Hooks used, Antigravity (CLI `agy`):** SessionStart, PreInvocation, PreToolUse, PostToolUse,
+  Stop (it loads only these and PostInvocation). Its hooks run through cmd.exe, so the command
+  starts with `call` (a leading quote can be stripped). It wants JSON on stdout from every hook:
+  the hook prints `{"decision":"allow"}` for PreToolUse and `{}` otherwise, first thing, as old
+  builds blocked the tool otherwise. No permission, Esc or session-end event; subagents are
+  conversations of their own, folded into the session's file (hooks/README.md). The app and
+  IDE are untested.
 - **Widget:** a borderless window made a child of the taskbar (`Shell_TrayWnd`), placed just
   left of the tray (`MainWindow.xaml.cs`, `Taskbar.cs`, `TaskbarRoom.cs`). Windows 11 has no
   deskband API, so this is the only way. Its place is re-checked every second, but it's moved
@@ -175,8 +185,8 @@ values only in the repo), then:
 - In anything users read (UI text, installer, READMEs, logs) it's "the widget"; "box" is only
   an internal name in code.
 - Minimal look: greys with one lavender accent for AgentLine itself (icons, menu title,
-  settings), each agent's own colour for "working" (Claude Code coral, Codex periwinkle;
-  `Agents.WorkingBrushKey`), amber for "needs you" and crimson for the settings' "widget
+  settings), each agent's own colour for "working" (Claude Code coral, Codex periwinkle, Antigravity
+  green; `Agents.WorkingBrushKey`), amber for "needs you" and crimson for the settings' "widget
   hidden" alert. A new agent's working colour comes from its own product, as no vendor
   publishes one (Codex's periwinkle is the middle of the Codex app icon's gradient), with a
   dark and a light shade kept clear of amber, grey, coral and the lavender. The greys are

@@ -180,6 +180,7 @@ mkdir -p "$home/.claude"
 app --install-hooks 2> /dev/null
 check 'no Codex: exit code 0' eq $? 0
 check 'no Codex: ~/.codex not created' test ! -e "$home/.codex"
+check 'no Antigravity: ~/.gemini not created' test ! -e "$home/.gemini"
 check 'no settings.json yet: created with the entries, nothing to back up' \
     eq "$(py "$home/.claude/settings.json" 'len(j["hooks"])')$(count "$home/.claude" '*.agentline-backup-*')" 90
 app --remove-hooks
@@ -263,8 +264,10 @@ check 'symlink loop: exit code 1, links left alone' \
 # both through /bin/sh -c (Claude Code) and split the way a shell would without running one
 # (Codex; Python's shlex splits by the same POSIX rules).
 home="$tmp/it's a \$HOME \`x\`"
-mkdir -p "$home/.claude" "$home/.codex" "$home/.local/share/AgentLine"
+mkdir -p "$home/.claude" "$home/.codex" "$home/.gemini/antigravity-cli" "$home/.local/share/AgentLine"
 app --install-hooks 2> /dev/null
+check 'Antigravity installed: its group in ~/.gemini/config/hooks.json' is_true "$home/.gemini/config/hooks.json" \
+    'list(j) == ["agentline"] and list(j["agentline"]) == ["SessionStart", "PreInvocation", "PreToolUse", "PostToolUse", "Stop"] and j["agentline"]["PreToolUse"][0]["matcher"] == "*"'
 exe="$home/.local/share/AgentLine/agentline-hook"
 printf '#!/bin/sh\nprintf "%%s\\n" "$0" "$@" > "%s/ran.txt"\n' "$tmp" > "$exe"
 chmod +x "$exe"
@@ -276,6 +279,9 @@ check "command: the path in single quotes, each ' written as '\\''" eq "$claude_
 check 'command: /bin/sh -c runs the exact path' eq "$(cat "$tmp/ran.txt")" "$exe"
 /bin/sh -c "$codex_cmd" < /dev/null
 check 'command: /bin/sh -c passes --agent codex' eq "$(cat "$tmp/ran.txt")" "$(printf '%s\n--agent\ncodex' "$exe")"
+agy_cmd=$(py "$home/.gemini/config/hooks.json" 'j["agentline"]["Stop"][0]["command"]')
+/bin/sh -c "$agy_cmd" < /dev/null
+check 'command: /bin/sh -c passes --agent antigravity --event Stop (Antigravity)' eq "$(cat "$tmp/ran.txt")" "$(printf '%s\n--agent\nantigravity\n--event\nStop' "$exe")"
 check 'command: a shell-style split gives the path and --agent codex' eq \
     "$(python3 -c 'import shlex, sys; print(shlex.split(sys.argv[1]) == [sys.argv[2], "--agent", "codex"])' "$codex_cmd" "$exe")" True
 
@@ -349,7 +355,8 @@ write("a", state="needs_you", action="Needs permission", project="alpha", model=
 write("b", agent="codex", state="working", action="Running npm test", model="gpt-6.3-astra",
       turn_started_at=t(125), updated_at=t(5), turn_tool_calls=3)
 write("c", state="working", action="Reading a.txt", updated_at=t(15 * 60))
-write("d", updated_at=t(180), turn_tool_calls=7, turn_files=["/w/p/invoice.py", "/w/p/b.py"])
+write("d", agent="antigravity", model="gemini-4-hydrogen-medium", updated_at=t(180), turn_tool_calls=7,
+      turn_files=["/w/p/invoice.py", "/w/p/b.py"])
 write("e", action="Ready", updated_at=t(10), turn_started_at=t(10))
 write("f", updated_at=t(25 * 3600))
 write("g", agent_pid=dead_pid, agent_started_at=my_start, updated_at=t(30))
@@ -369,6 +376,7 @@ check 'status: working Codex session (turn time, model)' is_true "$tmp/status.js
     '[j["sessions"][1][k] for k in ("agent", "state", "model", "turn_tool_calls")] == ["codex", "working", "GPT-6.3 Astra", 3] and j["sessions"][1]["time"] in ("2m 05s", "2m 06s", "2m 07s")'
 check 'status: a live process kept (h)' is_true "$tmp/status.json" '[j["sessions"][2][k] for k in ("agent_pid", "state", "action", "time")] == ['$$', "idle", "Stopped", "1m ago"]'
 check 'status: finished turn says what it did' is_true "$tmp/status.json" '[j["sessions"][3][k] for k in ("action", "time", "turn_files", "turn_tool_calls")] == ["Done \u00b7 Edited invoice.py +1", "3m ago", 2, 7]'
+check 'status: an Antigravity session (agent, model without its thinking level)' is_true "$tmp/status.json" '[j["sessions"][3][k] for k in ("agent_name", "model")] == ["Antigravity", "Gemini 4 Hydrogen"]'
 check 'status: working with no update for 15 min is quiet' is_true "$tmp/status.json" '[j["sessions"][4][k] for k in ("state", "time")] == ["quiet", "no update for 15m"]'
 check 'status: Ready session last' is_true "$tmp/status.json" '[j["sessions"][5][k] for k in ("ready", "state", "time")] == [True, "idle", "Just now"]'
 check 'status: only reads (the dead session file is still there)' test -e "$state/g.json"

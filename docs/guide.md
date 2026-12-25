@@ -16,7 +16,7 @@ New here? Start with the [README](../README.md).
 
 ## Installing and updating
 
-You need 64-bit Windows 11 and Claude Code or the Codex CLI. The [README](../README.md#windows-11)
+You need 64-bit Windows 11 and Claude Code, the Codex CLI or the Antigravity CLI. The [README](../README.md#windows-11)
 has the install steps.
 
 ### The PowerShell command
@@ -38,7 +38,7 @@ It installs for your Windows account only, and lists all of this before it start
 |---|---|
 | The app | `%LOCALAPPDATA%\Programs\AgentLine\` |
 | The small hook program your agents run | `%LOCALAPPDATA%\AgentLine\` |
-| AgentLine's hooks, next to any you already have | `~/.claude/settings.json` and, if Codex is installed, `~/.codex/hooks.json` (each backed up first) |
+| AgentLine's hooks, next to any you already have | `~/.claude/settings.json`; if Codex is installed, `~/.codex/hooks.json`; if Antigravity is installed, `~/.gemini/config/hooks.json` (each backed up first) |
 | Start at login (optional, on by default) | Change it later in AgentLine's settings or Task Manager > Startup apps |
 | A Start menu shortcut | "AgentLine" |
 
@@ -53,6 +53,16 @@ It installs for your Windows account only, and lists all of this before it start
   the standalone install haven't been tried yet, so please
   [say how it goes](https://github.com/exorev07/AgentLine/issues/new?template=bug_report.yml).
 
+### Antigravity
+
+- **No trust step.** Antigravity runs AgentLine's hooks from the next session on. They're in their own
+  group, `agentline`, in `~/.gemini/config/hooks.json`; `/hooks` in `agy` lists them.
+- **Installed Antigravity after AgentLine?** Press **Add hooks** in AgentLine's settings (About > Hooks),
+  or run the AgentLine installer again.
+- **What's been tested.** The Antigravity CLI (`agy` 1.6.4) in Windows Terminal and herdr. The Antigravity
+  app and IDE haven't been tried yet, so please
+  [say how it goes](https://github.com/exorev07/AgentLine/issues/new?template=bug_report.yml).
+
 ### Updating
 
 Run a newer installer over the old one, or the [PowerShell command](#the-powershell-command) again.
@@ -65,16 +75,17 @@ off, or check right away, under **Settings > About > Check for updates**. You ca
 
 ## Reading the widget
 
-The widget shows only while a Claude Code or Codex session is open.
+The widget shows only while a Claude Code, Codex or Antigravity session is open.
 
 | Logo | State | Line 1 | Time |
 |---|---|---|---|
-| Coral (Claude Code) or periwinkle (Codex) | Working | What the agent is doing now, such as `Editing auth.ts` | Since you sent the prompt |
+| Coral (Claude Code), periwinkle (Codex) or green (Antigravity) | Working | What the agent is doing now, such as `Editing auth.ts` | Since you sent the prompt |
 | Amber, pulsing | Needs you | `Needs permission`, `Needs your input`, or an API error | How long it has waited |
 | Grey | Done | `Done` and what the turn did, such as `Done · Edited invoice.py +2` or `Done · 14 Tool calls`. `Stopped` when you stopped a Codex turn | How long ago it finished |
 | Grey | Quiet | The last known action | How long since the last update |
 
-- **The logo** says which agent it is: Claude's for Claude Code, OpenAI's for Codex.
+- **The logo** says which agent it is: Claude's for Claude Code, OpenAI's for Codex, Antigravity's
+  for Antigravity.
 - **Line 2** shows the project folder, the model and the time. A session that just finished reads `Now`.
 - **+N** counts your other sessions. Sessions that haven't had a prompt yet aren't counted, but
   they're listed when you hover.
@@ -82,7 +93,7 @@ The widget shows only while a Claude Code or Codex session is open.
   that takes; [Known limitations](#known-limitations) explains why it's needed.
 
 With several sessions open, the widget shows the one that most needs you: first any that needs you,
-then working, then the most recently finished. Claude Code and Codex sessions rank the same.
+then working, then the most recently finished. Every agent's sessions rank the same.
 
 ## Hover, click and right-click
 
@@ -149,7 +160,7 @@ A few of these need explaining:
 <details>
 <summary><b>The widget doesn't appear</b></summary>
 
-It only shows while a Claude Code or Codex session is open. Restart sessions that were open before you
+It only shows while a Claude Code, Codex or Antigravity session is open. Restart sessions that were open before you
 installed, and check that **Show the widget** is on. Settings > About > **Hooks** shows the last event
 AgentLine received from each agent.
 </details>
@@ -160,6 +171,14 @@ AgentLine received from each agent.
 Codex runs new hooks only once you trust them: in Codex, run `/hooks` and trust AgentLine's. If you
 installed Codex after AgentLine, press **Add hooks** in AgentLine's settings (About > Hooks). A new Codex
 session shows up with its first prompt.
+</details>
+
+<details>
+<summary><b>Antigravity sessions don't appear</b></summary>
+
+Restart `agy` after installing: it reads its hooks when it starts. If you installed Antigravity after
+AgentLine, press **Add hooks** in AgentLine's settings (About > Hooks). A new Antigravity session shows up
+with its first prompt.
 </details>
 
 <details>
@@ -230,7 +249,15 @@ shown as `~`. For questions, use [Discussions](https://github.com/exorev07/Agent
   [works it out](../hooks/README.md#how-the-hook-finds-the-agents-process). With two or more started at
   about the same time, clicking a session may bring up the wrong one.
 
-**Both**
+**Antigravity**
+
+- **Waiting for approval shows as working.** Antigravity runs no hook while it asks permission, nor when you
+  deny it or press Esc, so the session keeps its last action until the next prompt, or goes quiet.
+- **A new session appears with its first prompt**, and model changes show with the next prompt, as with Codex.
+- **A finished conversation stays listed** until `agy` exits or starts a new conversation (`/new`):
+  Antigravity reports no session end.
+
+**All agents**
 
 - **Stats are approximate.** Edited files are those changed with the agent's own editing tools, not by a
   shell command or script. A tool call counts as it starts, so one you then deny still counts.
@@ -268,7 +295,8 @@ shown as `~`. For questions, use [Discussions](https://github.com/exorev07/Agent
   stored and shown as `***`. It can't recognise every one, so take care when sharing your screen.
 - **Nothing about your sessions leaves your computer.** The hook and the app share one folder,
   `%LOCALAPPDATA%\AgentLine\state\`, and a session's file is deleted when the session ends.
-- **Your settings are edited carefully.** In `~/.claude/settings.json` and `~/.codex/hooks.json` AgentLine
+- **Your settings are edited carefully.** In `~/.claude/settings.json`, `~/.codex/hooks.json` and
+  `~/.gemini/config/hooks.json` AgentLine
   only adds or removes its own hooks, backs the file up first, and leaves it untouched if it can't parse it.
 
 ## How it works

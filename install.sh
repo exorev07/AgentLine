@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Installs (or removes) AgentLine on Linux from source: its hooks for Claude Code and Codex and
+# Installs (or removes) AgentLine on Linux from source: its hooks for Claude Code, Codex and Antigravity and
 # the agentline command. The Linux counterpart of install.ps1.
 #
 #   1. Builds the hook (hooks/linux: the .NET 10 SDK compiles it ahead of time to one native
@@ -198,7 +198,7 @@ if [ $uninstall -eq 1 ]; then
     rm -f -- "$autostart_file" "$app_menu_file"
     rm -rf -- "$font_dir" "$cache_dir"
     rm -rf -- "$install_dir"
-    echo 'Done. Restart any running Claude Code or Codex sessions.'
+    echo 'Done. Restart any running Claude Code, Codex or Antigravity sessions.'
     exit 0
 fi
 
@@ -323,7 +323,7 @@ fi
 
 echo 'Installed AgentLine.'
 if [ $started -eq 1 ]; then echo 'Started AgentLine. It starts at login (turn that off in its menu or settings).'; fi
-echo 'New Claude Code and Codex sessions will pick up the hooks (restart running ones).'
+echo 'New Claude Code, Codex and Antigravity sessions will pick up the hooks (restart running ones).'
 if codex_applies install; then echo 'Codex asks once to trust the new hooks: choose Trust all.'; fi
 echo "State files appear in: $install_dir/state"
 # The command to type for the tips below. Plain agentline only when this terminal finds the

@@ -5,12 +5,16 @@
 //
 //     %LOCALAPPDATA%\AgentLine\state\<session_id>.json         (Claude Code)
 //     %LOCALAPPDATA%\AgentLine\state\codex-<session_id>.json   (Codex)
+//     %LOCALAPPDATA%\AgentLine\state\antigravity-<conversationId>.json   (Antigravity CLI)
 //
 // Claude Code runs it with no arguments, on SessionStart, UserPromptSubmit, PreToolUse,
 // PermissionRequest, Notification, Stop, StopFailure, PostModelSwitch and SessionEnd.
 // Codex runs it as "agentline-hook.exe --agent codex", on SessionStart, UserPromptSubmit,
 // PreToolUse, PermissionRequest, PostToolUse, PreModelRequest, PostModelRequest, Stop,
 // Interrupt and SessionEnd. Both send snake_case JSON with mostly the same field names.
+// Antigravity runs it as "agentline-hook.exe --agent antigravity --event <Event>", on
+// SessionStart, PreInvocation, PreToolUse, PostToolUse and Stop, and sends camelCase JSON of
+// its own shape (see the Antigravity section below).
 // Everything specific to one agent stays in this file: the app reads only the state files.
 //
 // See hooks/README.md for the file format.
@@ -21,6 +25,8 @@
 //   - It never blocks Claude: it prints nothing and always exits 0, even on errors.
 //     (Exit code 2 from a PreToolUse hook would block the tool.) Printing nothing also
 //     matters because SessionStart and PostModelSwitch output is added to Claude's context.
+//     Antigravity is the exception: it wants JSON on stdout from every hook, so for it the
+//     hook prints "no opinion" first thing, before anything else can fail (AnswerAntigravity).
 //
 // Why C# and not a PowerShell script: this runs before every single tool call, so
 // speed matters. Windows PowerShell took ~450 ms per call; this takes ~100 ms.
@@ -62,6 +68,7 @@ static class AgentLineHook
     // The agents this hook knows. The name is stored in the file's "agent" field.
     const string ClaudeCode = "claude-code";
     const string Codex = "codex";
+    const string Antigravity = "antigravity";
 
     static int Main(string[] args)
     {
@@ -83,7 +90,12 @@ static class AgentLineHook
         string agent = ClaudeCode;
         int at = Array.IndexOf(args, "--agent");
         if (at >= 0 && at + 1 < args.Length) agent = args[at + 1].ToLowerInvariant();
-        if (agent != ClaudeCode && agent != Codex) return;   // unknown: do nothing
+        // Antigravity also says which event it runs the hook for, in its command line.
+        string eventArg = "";
+        at = Array.IndexOf(args, "--event");
+        if (at >= 0 && at + 1 < args.Length) eventArg = args[at + 1];
+        if (agent == Antigravity) AnswerAntigravity(eventArg);   // before anything that could fail
+        if (agent != ClaudeCode && agent != Codex && agent != Antigravity) return;   // unknown: do nothing
 
         var json = new JavaScriptSerializer();
         json.MaxJsonLength = int.MaxValue;   // tool input can include whole file contents
@@ -101,6 +113,22 @@ static class AgentLineHook
 
         string sessionId = GetString(evt, "session_id");
         string eventName = GetString(evt, "hook_event_name");
+        bool subagent = false;
+        if (agent == Antigravity)
+        {
+            // camelCase, and the event comes from our own command line first (some builds
+            // left hookEventName out). A subagent is a conversation of its own, whose
+            // rootConversationId names the conversation that started it: its events go to
+            // that conversation's file, so the widget shows one session, not two.
+            sessionId = GetString(evt, "conversationId");
+            eventName = eventArg.Length > 0 ? eventArg : GetString(evt, "hookEventName");
+            string root = GetString(evt, "rootConversationId");
+            if (root.Length > 0 && root != sessionId)
+            {
+                sessionId = root;
+                subagent = true;
+            }
+        }
 
         // Session ids are UUIDs; refuse anything that could escape the state folder.
         if (!Regex.IsMatch(sessionId, "^[A-Za-z0-9_-]{1,128}$")) return;
@@ -128,9 +156,10 @@ static class AgentLineHook
                 "AgentLine", "state");
 #endif
         }
-        // Codex files get a prefix, so two agents' session ids can never name the same file.
-        // Claude Code's keep the plain name older versions wrote.
-        string fileName = agent == Codex ? "codex-" + sessionId : sessionId;
+        // Codex and Antigravity files get a prefix ("codex-", "antigravity-"), so two agents'
+        // session ids can never name the same file. Claude Code's keep the plain name older
+        // versions wrote.
+        string fileName = agent == ClaudeCode ? sessionId : agent + "-" + sessionId;
         string path = Path.Combine(stateDir, fileName + ".json");
 
 #if AGENTLINE_LINUX
@@ -139,7 +168,7 @@ static class AgentLineHook
         // process (tried: 40 copies at once lost 33 of 40 updates). A lock file does it.
         using (LinuxHookLock(stateDir))
         {
-            HandleEvent(json, evt, agent, eventName, sessionId, stateDir, path);
+            HandleEvent(json, evt, agent, eventName, subagent, sessionId, stateDir, path);
         }
 #else
         // Claude can run tools in parallel, so several copies of this program may run
@@ -152,7 +181,7 @@ static class AgentLineHook
 
             try
             {
-                HandleEvent(json, evt, agent, eventName, sessionId, stateDir, path);
+                HandleEvent(json, evt, agent, eventName, subagent, sessionId, stateDir, path);
             }
             finally
             {
@@ -211,9 +240,15 @@ static class AgentLineHook
 #endif
 
     static void HandleEvent(JavaScriptSerializer json, Dictionary<string, object> evt, string agent,
-                            string eventName, string sessionId, string stateDir, string path)
+                            string eventName, bool subagent, string sessionId, string stateDir, string path)
     {
         bool codex = agent == Codex;
+        bool antigravity = agent == Antigravity;
+        // An Antigravity subagent's events land in the file of the conversation that started it
+        // (see Run). Only its tool calls show there (what it is doing, or its question), and its
+        // final Stop when the session was only waiting for it. Its other events (its own start,
+        // model calls) say nothing about the session.
+        if (subagent && eventName != "PreToolUse" && eventName != "PostToolUse" && eventName != "Stop") return;
 
         if (eventName == "SessionEnd")
         {
@@ -235,10 +270,15 @@ static class AgentLineHook
             catch { }   // unreadable old file: start fresh
         }
 
+        // A subagent never creates the file: its conversation's own events do that.
+        if (subagent && old == null) return;
+
         string cwd = GetString(evt, "cwd");
+        // Antigravity's cwd is empty without a workspace; then its first workspace folder.
+        if (antigravity && cwd.Length == 0) cwd = FirstText(evt, "workspacePaths");
         // Claude Code tells its hooks the project folder. Only asked for Claude Code: a Codex
         // started from inside a Claude Code session would inherit the variable.
-        string projectDir = codex ? "" : Environment.GetEnvironmentVariable("CLAUDE_PROJECT_DIR");
+        string projectDir = agent == ClaudeCode ? Environment.GetEnvironmentVariable("CLAUDE_PROJECT_DIR") : "";
         if (string.IsNullOrEmpty(projectDir)) projectDir = cwd;
 
         // Start from the previous state, so whatever this event doesn't change carries over.
@@ -253,6 +293,9 @@ static class AgentLineHook
         // event that has it updates it.
         string model = Carry(old, "model", "");
         if (codex && GetString(evt, "model").Length > 0) model = GetString(evt, "model");
+        // Antigravity likewise, as modelName (e.g. "gemini-helium-low"). Not a subagent's: it
+        // may run on another model than the session.
+        if (antigravity && !subagent && GetString(evt, "modelName").Length > 0) model = GetString(evt, "modelName");
         // Which prompt the session is working on. Every event carries it, and a message
         // sent while the agent is still working keeps the id of the prompt it joins.
         // Claude Code calls it prompt_id, Codex turn_id; stored as prompt_id either way.
@@ -272,8 +315,11 @@ static class AgentLineHook
             ? FindCodexProcess(old, stateDir, path, out foundPid, out foundStart)
 #if AGENTLINE_LINUX
             // Linux names a process by its "comm" (see ProcessSnapshot below).
+            : antigravity ? FindAgentProcess("agy", out foundPid, out foundStart)
             : FindAgentProcess("claude,node", out foundPid, out foundStart);
 #else
+            // Antigravity's CLI runs hooks through cmd.exe, straight from agy.exe (seen live).
+            : antigravity ? FindAgentProcess("agy.exe", out foundPid, out foundStart)
             : FindAgentProcess("claude.exe,node.exe", out foundPid, out foundStart);
 #endif
         if (found > 0)
@@ -316,7 +362,152 @@ static class AgentLineHook
         string mode = GetString(old, "mode");
         if (evt.ContainsKey("permission_mode")) mode = ModeLabel(GetString(evt, "permission_mode"));
 
-        switch (eventName)
+        // The event the file records, which some of Antigravity's events look back at. A
+        // subagent's events keep the session's own last event, except as noted below.
+        string recordedEvent = subagent ? Carry(old, "event", eventName) : eventName;
+
+        if (antigravity)
+        {
+            // Antigravity's events have the same names as some of Claude Code's but mean other
+            // things, so they get a switch of their own. Seen live (agy 1.6.4): a turn is
+            // [SessionStart, only for a new conversation] PreInvocation 0, then for each tool
+            // PreToolUse and PostToolUse, then PreInvocation 1, 2, ..., then Stop. Nothing fires
+            // for a permission prompt, its answer (unless approved: PostToolUse), Esc, /model,
+            // /new or exit; see hooks/README.md.
+            switch (eventName)
+            {
+                case "SessionStart":
+                    // A new conversation, with its first prompt; PreInvocation follows at once.
+                    // One agy.exe runs one conversation at a time, so a conversation that
+                    // process had before (left by /new, which fires nothing) is over: drop it.
+                    if (found > 0) DropOtherConversations(json, stateDir, path, foundPid, foundStart);
+                    if (old != null) return;
+                    action = "Ready";
+                    break;
+
+                case "PreInvocation":
+                    // A model call. The first of a prompt (invocationNum 0) starts a new turn,
+                    // except right after a Stop that wasn't final: a subagent was still running,
+                    // and once it reports back the session calls the model again from 0, still
+                    // for the same prompt. Later calls change nothing (the tools say more).
+                    // A resumed conversation (agy -c) gets no SessionStart, so any event may be
+                    // the first one its file sees.
+                    // The session can also find the turn already ended by its subagent's Stop (see
+                    // Stop below) when that came just before this call (the session goes on about
+                    // 0.1 s after the subagent's message, which comes before its Stop): then too
+                    // it goes on. Not later: a new prompt soon after "Done" is a new turn.
+                    int invocation = GetInt(evt, "invocationNum", -1);
+                    string lastEvent = Carry(old, "event", "");
+                    bool waitedForSubagent = (state == "working" && lastEvent == "Stop")
+                        || (lastEvent == "SubagentStop" && SecondsSince(Carry(old, "updated_at", "")) < 2);
+                    if (old != null && invocation != 0) return;
+                    state = "working";
+                    action = "Thinking";
+                    if (old != null && waitedForSubagent) break;
+                    turnStartedAt = now;
+                    turnToolCalls = 0;
+                    turnFiles.Clear();
+                    break;
+
+                case "PreToolUse":
+                    Dictionary<string, object> call = evt.ContainsKey("toolCall")
+                        ? evt["toolCall"] as Dictionary<string, object> : null;
+                    string agyTool = GetString(call, "name").ToLowerInvariant();
+                    Dictionary<string, object> agyArgs = call != null && call.ContainsKey("args")
+                        ? call["args"] as Dictionary<string, object> : null;
+                    // Counted before any permission prompt, as for Claude Code: a denial fires nothing.
+                    turnToolCalls++;
+                    AddAntigravityFiles(turnFiles, agyTool, agyArgs);
+                    if (agyTool == "ask_question")
+                    {
+                        state = "needs_you";
+                        action = "Has a question";
+                    }
+                    else
+                    {
+                        state = "working";
+                        action = AntigravityToolAction(agyTool, agyArgs);
+                    }
+                    break;
+
+                case "PostToolUse":
+                    // Only an answered question matters: the session works on. Its result
+                    // holds the answer, which is never read.
+                    if (state != "needs_you" || Carry(old, "action", "") != "Has a question") return;
+                    state = "working";
+                    action = "Thinking";
+                    break;
+
+                case "Stop":
+                    // A subagent's final Stop ends the turn only when the session has already
+                    // stopped and was waiting for it: seen live, the session's own last Stop can
+                    // come with fullyIdle false while its subagent finishes, and then nothing else
+                    // follows. Recorded as "SubagentStop" for PreInvocation. Should the session go
+                    // on after all (another subagent was still running), its next event makes it
+                    // working again.
+                    // The other way round, the subagent's Stop can also come just before the
+                    // session's, which then still has fullyIdle false (Antigravity works it out
+                    // as each hook runs, and the next hook saw it true; seen live). So a
+                    // subagent's final Stop while the session works is remembered as
+                    // "SubagentDone", and the session's next Stop counts as final.
+                    if (subagent)
+                    {
+                        if (!GetBool(evt, "fullyIdle", true) || GetBool(evt, "continuationActive", false)) return;
+                        if (state == "working" && Carry(old, "event", "") == "Stop")
+                        {
+                            state = "idle";
+                            action = "Done";
+                            recordedEvent = "SubagentStop";
+                        }
+                        else
+                        {
+                            recordedEvent = "SubagentDone";   // nothing else changes
+                        }
+                        break;
+                    }
+                    // fullyIdle false (or continuationActive): it stopped, but a subagent or a
+                    // continuation is still running, so the turn goes on. The file still gets
+                    // event "Stop", which the next PreInvocation looks for. Not when its subagent
+                    // has just finished (see above).
+                    bool continuing = GetBool(evt, "continuationActive", false);
+                    if (continuing || (!GetBool(evt, "fullyIdle", true) && Carry(old, "event", "") != "SubagentDone"))
+                    {
+                        if (old == null) return;
+                        break;
+                    }
+                    switch (GetString(evt, "terminationReason"))
+                    {
+                        case "USER_CANCELED":
+                            // Docs only: Esc fired nothing at all in agy 1.6.4.
+                            state = "idle";
+                            action = "Stopped";
+                            break;
+                        case "ERROR":
+                            state = "needs_you";
+                            action = AgentErrorAction(evt);
+                            break;
+                        case "MAX_INVOCATIONS":
+                        case "MAX_FORCED_INVOCATIONS":
+                            state = "needs_you";
+                            action = "Stopped: step limit reached";
+                            break;
+                        case "MAX_TOKEN_BUDGET_EXCEEDED":
+                            state = "needs_you";
+                            action = "Stopped: token budget reached";
+                            break;
+                        default:
+                            // NO_TOOL_CALL (the usual end), TERMINAL_STEP_TYPE, ... or one added later.
+                            state = "idle";
+                            action = "Done";
+                            break;
+                    }
+                    break;
+
+                default:
+                    return;   // PostInvocation (not installed) or an event added later
+            }
+        }
+        else switch (eventName)
         {
             case "SessionStart":
                 // Fires on startup, resume, /clear, compaction and fork. "model" can be missing
@@ -462,7 +653,7 @@ static class AgentLineHook
                 // A model call ended. Only a failed one matters: it is Codex's API error.
                 if (!codex || GetString(evt, "status") != "failed") return;
                 state = "needs_you";
-                action = CodexErrorAction(evt);
+                action = AgentErrorAction(evt);
                 break;
 
             case "Interrupt":
@@ -490,7 +681,7 @@ static class AgentLineHook
         output["project"] = LimitText(Leaf(projectDir), MaxProjectLength);
         output["model"] = LimitText(model, MaxModelLength);
         output["cwd"] = cwd.Length > MaxCwdLength ? cwd.Substring(0, MaxCwdLength) : cwd;
-        output["event"] = eventName;
+        output["event"] = recordedEvent;
         output["session_started_at"] = sessionStartedAt;
         output["turn_started_at"] = turnStartedAt;
         output["updated_at"] = now;
@@ -663,6 +854,117 @@ static class AgentLineHook
         if (files.Count > 1) return "Editing " + files.Count + " files";
         string verb = files[0].Kind == "Add" ? "Writing" : files[0].Kind == "Delete" ? "Deleting" : "Editing";
         return verb + " " + Leaf(files[0].Path);
+    }
+
+    // ------------------------------------------------------------ Antigravity
+
+    // Antigravity wants valid JSON on stdout from every hook, and for PreToolUse a decision.
+    // "allow" means "no opinion": its own permission rules still apply, prompts included
+    // (it is not "auto_approve"). Older agy builds (up to 1.5.24) blocked the tool when a
+    // PreToolUse hook printed nothing, printed {} or failed, so this is printed before the
+    // event is even read, and nothing else is ever printed.
+    static void AnswerAntigravity(string eventName)
+    {
+        try
+        {
+            Console.Out.Write(eventName == "PreToolUse" ? "{\"decision\":\"allow\"}" : "{}");
+            Console.Out.Flush();
+        }
+        catch { }   // nobody reading: nothing to tell
+    }
+
+    // Turns an Antigravity tool call into display text. Its tools as seen live (agy 1.6.4):
+    // read_file, edit_file and run_command {Path / CommandLine}, ask_question, invoke_subagent
+    // {Role}, send_message; the docs also name view_file, write_to_file, replace_file_content
+    // and browser_* tools. Most calls carry the model's own one-line summary, "toolSummary"
+    // (e.g. "Run unit tests"), used when there is nothing more exact to say.
+    static string AntigravityToolAction(string tool, Dictionary<string, object> args)
+    {
+        string summary = GetString(args, "toolSummary");
+        string file = Leaf(AntigravityPath(args));
+        switch (tool)
+        {
+            case "read_file":
+            case "view_file":
+                if (file.Length > 0) return "Reading " + file;
+                break;
+            case "edit_file":
+            case "replace_file_content":
+            case "multi_replace_file_content":
+                if (file.Length > 0) return "Editing " + file;
+                break;
+            case "write_file":
+            case "write_to_file":
+                if (file.Length > 0) return "Writing " + file;
+                break;
+            case "run_command":
+                return summary.Length > 0 ? summary : "Running " + GetString(args, "CommandLine");
+            case "invoke_subagent":
+                // Its Prompt is the session's own words to the subagent: never shown.
+                string role = GetString(args, "Role");
+                return role.Length > 0 ? "Agent: " + role : "Running an agent";
+            case "send_message":
+                return "Agent reporting back";   // a subagent's message to the session
+        }
+        if (tool.StartsWith("browser_", StringComparison.Ordinal)) return "Using the browser";
+        if (summary.Length > 0) return summary;
+        return tool.Length > 0 ? "Using " + tool : "Using a tool";
+    }
+
+    // Remembers the file an Antigravity editing tool works on (only the count is shown).
+    static void AddAntigravityFiles(List<string> files, string tool, Dictionary<string, object> args)
+    {
+        switch (tool)
+        {
+            case "edit_file":
+            case "replace_file_content":
+            case "multi_replace_file_content":
+            case "write_file":
+            case "write_to_file":
+                AddFile(files, AntigravityPath(args));
+                break;
+        }
+    }
+
+    // The file a tool call names: "Path" as seen live; the other names are from the docs.
+    static string AntigravityPath(Dictionary<string, object> args)
+    {
+        foreach (string key in new[] { "Path", "AbsolutePath", "TargetFile", "FilePath" })
+        {
+            string value = GetString(args, key);
+            if (value.Length > 0) return value;
+        }
+        return "";
+    }
+
+    // One agy.exe runs one conversation at a time. A new conversation (SessionStart) in it
+    // means the one it had before is over, though nothing said so (/new fires no event): its
+    // file goes, else the widget would list it until agy exits. Recognised by the process id
+    // and start time its file names; files of other agy processes are left alone.
+    static void DropOtherConversations(JavaScriptSerializer json, string stateDir, string ownFile,
+                                       int pid, DateTime startedUtc)
+    {
+        try
+        {
+            foreach (string file in Directory.GetFiles(stateDir, Antigravity + "-*.json"))
+            {
+                if (string.Equals(file, ownFile, StringComparison.OrdinalIgnoreCase)) continue;
+                try
+                {
+                    var other = json.DeserializeObject(File.ReadAllText(file)) as Dictionary<string, object>;
+                    if (other == null || !other.ContainsKey("agent_pid")
+                        || Convert.ToString(other["agent_pid"]) != pid.ToString()) continue;
+#if AGENTLINE_LINUX
+                    if (!IsStart(StoredStart(other), pid, startedUtc)) continue;
+#else
+                    if (GetString(other, "agent_started_at") != FormatStart(startedUtc)) continue;
+#endif
+                    File.Delete(file);
+                }
+                catch { }   // mid-write or broken: leave it
+            }
+        }
+        catch { }
     }
 
     // Claude Code's permission mode as the text the panel shows. The default mode shows
@@ -1300,9 +1602,10 @@ static class AgentLineHook
         }
     }
 
-    // The action for a failed Codex model call: "API error: " + Codex's error text when it
-    // gives one (as text, or as an object with a "message"), else just "API error".
-    static string CodexErrorAction(Dictionary<string, object> evt)
+    // The action for a failed Codex model call or an Antigravity Stop on an error: "API error: "
+    // + the agent's error text when it gives one (as text, or as an object with a "message"),
+    // else just "API error".
+    static string AgentErrorAction(Dictionary<string, object> evt)
     {
         object error;
         string text = "";
@@ -1331,6 +1634,48 @@ static class AgentLineHook
         object value;
         if (dict != null && dict.TryGetValue(key, out value) && value is string) return (string)value;
         return "";
+    }
+
+    // The first text in a list field (e.g. workspacePaths), "" when there is none.
+    static string FirstText(Dictionary<string, object> dict, string key)
+    {
+        object value;
+        if (dict == null || !dict.TryGetValue(key, out value)) return "";
+        var items = value as System.Collections.IEnumerable;
+        if (items == null || value is string) return "";
+        foreach (object item in items)
+        {
+            string text = item as string;
+            if (!string.IsNullOrEmpty(text)) return text;
+        }
+        return "";
+    }
+
+    // A whole number from the event, or the fallback when missing or not a number.
+    static int GetInt(Dictionary<string, object> dict, string key, int fallback)
+    {
+        object value;
+        if (dict == null || !dict.TryGetValue(key, out value)) return fallback;
+        if (value is int) return (int)value;
+        if (value is long) return (long)value > int.MaxValue ? int.MaxValue : (int)(long)value;
+        return fallback;
+    }
+
+    // Seconds from a time the hook wrote (updated_at) until now; very many when it can't be read.
+    static double SecondsSince(string utc)
+    {
+        DateTime then;
+        if (!DateTime.TryParse(utc, null, System.Globalization.DateTimeStyles.AdjustToUniversal, out then))
+            return double.MaxValue;
+        return (DateTime.UtcNow - then).TotalSeconds;
+    }
+
+    // A true/false from the event, or the fallback when missing or not true/false.
+    static bool GetBool(Dictionary<string, object> dict, string key, bool fallback)
+    {
+        object value;
+        if (dict != null && dict.TryGetValue(key, out value) && value is bool) return (bool)value;
+        return fallback;
     }
 
     // A whole number from the old file, 0 when missing or not a number.

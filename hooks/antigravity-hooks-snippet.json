@@ -1,0 +1,19 @@
+{
+  "agentline": {
+    "SessionStart": [
+      {"type": "command", "command": "call \"<LOCALAPPDATA>\\AgentLine\\agentline-hook.exe\" --agent antigravity --event SessionStart", "timeout": 10}
+    ],
+    "PreInvocation": [
+      {"type": "command", "command": "call \"<LOCALAPPDATA>\\AgentLine\\agentline-hook.exe\" --agent antigravity --event PreInvocation", "timeout": 10}
+    ],
+    "PreToolUse": [
+      { "matcher": "*", "hooks": [{"type": "command", "command": "call \"<LOCALAPPDATA>\\AgentLine\\agentline-hook.exe\" --agent antigravity --event PreToolUse", "timeout": 10}]}
+    ],
+    "PostToolUse": [
+      { "matcher": "*", "hooks": [{"type": "command", "command": "call \"<LOCALAPPDATA>\\AgentLine\\agentline-hook.exe\" --agent antigravity --event PostToolUse", "timeout": 10}]}
+    ],
+    "Stop": [
+      {"type": "command", "command": "call \"<LOCALAPPDATA>\\AgentLine\\agentline-hook.exe\" --agent antigravity --event Stop", "timeout": 10}
+    ]
+  }
+}

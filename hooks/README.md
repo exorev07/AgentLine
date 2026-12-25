@@ -1,8 +1,8 @@
 # AgentLine hooks
 
-Hooks for Claude Code and Codex that record what each session is doing, for the taskbar app
-to show. One program serves both: Claude Code runs it with no arguments, Codex runs it with
-`--agent codex`.
+Hooks for Claude Code, Codex and the Antigravity CLI that record what each session is doing,
+for the taskbar app to show. One program serves them all: Claude Code runs it with no
+arguments, Codex with `--agent codex`, Antigravity with `--agent antigravity --event <Event>`.
 
 | File | What it is |
 |---|---|
@@ -12,14 +12,17 @@ to show. One program serves both: Claude Code runs it with no arguments, Codex r
 | `linux/` | The same program built for Linux (experimental), and its tests. See [its README](linux/README.md). |
 | `settings-snippet.json` | The Claude Code hook entries the installer and `install.ps1` add, for reference or manual setup. |
 | `codex-hooks-snippet.json` | The same for Codex's `~/.codex/hooks.json`. |
+| `antigravity-hooks-snippet.json` | The same for Antigravity's `~/.gemini/config/hooks.json`: one group, `agentline`. |
 
 ## Install
 
 The hooks are installed together with the app, by the installer or by `install.ps1` in the
 repo root (see [the main README](../README.md#install)). Both put the hook program at
 `%LOCALAPPDATA%\AgentLine\agentline-hook.exe` and have the app add the hook entries to
-`~/.claude/settings.json`, and to `~/.codex/hooks.json` when Codex is installed (its folder,
-`CODEX_HOME` or `~/.codex`, exists) (`AgentLine.exe --install-hooks`,
+`~/.claude/settings.json`, to `~/.codex/hooks.json` when Codex is installed (its folder,
+`CODEX_HOME` or `~/.codex`, exists), and to `~/.gemini/config/hooks.json` when Antigravity is
+installed (`~/.gemini/antigravity`, `antigravity-cli` or `antigravity-ide` exists; not
+`~/.gemini` alone, which Gemini CLI uses too) (`AgentLine.exe --install-hooks`,
 `src/AgentLine/HookSetup.cs`), after backing each file up, keeping your other settings and
 hooks. Running either again updates AgentLine's entries in place; uninstalling removes them
 (`--remove-hooks`). For an agent installed after AgentLine, the settings window's **Add
@@ -35,7 +38,9 @@ exactly the same from version to version.
 For manual setup, build with `build.ps1`, copy `bin\agentline-hook.exe` anywhere, and
 merge `settings-snippet.json` into `~/.claude/settings.json` and `codex-hooks-snippet.json`
 into `~/.codex/hooks.json`, with the real path. Codex runs hook commands with PowerShell on
-Windows, hence the `& '...'` form there.
+Windows, hence the `& '...'` form there. Antigravity runs them with `cmd.exe`, hence
+`call "..."`: a command starting with a quote can lose its quotes in `cmd.exe` when the path
+holds `(`, `)` or `&`. Antigravity has no trust step; it reads the file when a session starts.
 
 ## Test
 
@@ -52,7 +57,8 @@ while ($true) { Clear-Host; Get-Content "$env:LOCALAPPDATA\AgentLine\state\*.jso
 ## State file format
 
 One file per session: `%LOCALAPPDATA%\AgentLine\state\<session_id>.json` for Claude Code,
-`codex-<session_id>.json` for Codex (so two agents' ids can never collide). The only other
+`codex-<session_id>.json` for Codex and `antigravity-<conversationId>.json` for Antigravity
+(so two agents' ids can never collide). The only other
 file the hook writes there is a short-lived `clear-<pid>.model` around `/clear` (see
 [Where the model comes from](#where-the-model-comes-from)).
 It's created when the session starts (or on the first prompt, for sessions started
@@ -97,7 +103,7 @@ half-written), and deleted when the session ends.
 | `updated_at` | When the file was last written. |
 | `needs_you_since` | Only while `state` is `needs_you`: when it started waiting for you. Kept while it goes on waiting (the permission `Notification` comes ~6 s after `PermissionRequest`). The app shows the waiting time from here. |
 | `prompt_id` | The agent's id for the prompt being worked on (Claude Code's `prompt_id`, Codex's `turn_id`). Left out until an event has one. |
-| `agent_pid` | Process id of the agent running this session (`claude.exe`, `codex.exe`...). Left out if the hook couldn't find it. Called `claude_pid` before 1.2.0; the hook carries an old value over, and the app reads either name. |
+| `agent_pid` | Process id of the agent running this session (`claude.exe`, `codex.exe`, `agy.exe`...). Left out if the hook couldn't find it. Called `claude_pid` before 1.2.0; the hook carries an old value over, and the app reads either name. |
 | `agent_started_at` | That process's exact start time (UTC, 100 ns precision), since Windows reuses ids. Was `claude_started_at`. |
 | `agent_start_ticks`, `agent_boot_id` | Linux only: that process's start in clock ticks after boot (field 22 of `/proc/<pid>/stat`) and the boot's id (`/proc/sys/kernel/random/boot_id`). On Linux `agent_started_at` is worked out from the boot time, which moves when the clock is stepped, so the app compares these instead when a file has them. |
 | `mode` | The permission mode as display text (`Accept edits`, `Plan mode`, `Bypass permissions`, `Don't ask`, `Auto mode`; a new mode by its own name), `""` for the default mode or when not known. From `permission_mode`, which most events carry; an event without it keeps the last value. |
@@ -139,6 +145,11 @@ Checked live (Codex CLI 0.177, npm install, Windows Terminal): two Codex windows
 their own terminal process, clicking each session brought up its own window, and closing a
 window with X removed its session within seconds. Not yet tried: `codex resume`, Codex in VS
 Code or its desktop app, and a standalone (non-npm) install, whose process layout may differ.
+
+**Antigravity's CLI** runs hooks through `cmd.exe`, straight from `agy.exe` (seen live,
+agy 1.6.4: `WindowsTerminal > pwsh > agy.exe > cmd.exe > hook`, and in herdr-app
+`herdr-core > agy.exe > cmd.exe > hook`), so the hook takes the nearest `agy.exe` (`agy` on
+Linux), as for Claude Code.
 
 All of this only asks Windows for the process list, start times and exe paths; it reads
 nothing from inside any process.
@@ -219,6 +230,71 @@ What differs from Claude Code:
   retries by itself fires `failed` for each attempt is not confirmed; if so, the session shows
   the error briefly, then the retry's `PreModelRequest` sets it back to working.
 
+### Events and what they set (Antigravity)
+
+Antigravity's hooks live in `~/.gemini/config/hooks.json`, in a format of its own: top-level
+keys are named groups, each with event arrays. It runs hook commands with `cmd.exe` on
+Windows, has no per-hook trust prompt, and loads only six events: `SessionStart`,
+`PreToolUse`, `PostToolUse`, `PreInvocation`, `PostInvocation` and `Stop` (a group with
+others is skipped without a word). The hook uses all but `PostInvocation`. Payloads are
+camelCase: `conversationId`, `rootConversationId`, `cwd`, `workspacePaths`, `modelName` (on
+every event), `hookEventName` (the hook takes the event from its own `--event` first), the
+tool in `toolCall` {`name`, `args`}. Checked live with agy 1.6.4 (2026-12-25); the
+Antigravity app and IDE are untested.
+
+It wants valid JSON on stdout from every hook, so this hook prints `{"decision":"allow"}`
+for `PreToolUse` (no opinion: Antigravity's own permission rules and prompts still apply) and
+`{}` for the rest, before it even reads the event. Builds up to agy 1.5.24 blocked the tool
+when a `PreToolUse` hook printed nothing or `{}`.
+
+| Event | `state` | `action` |
+|---|---|---|
+| `SessionStart` | `idle` for a new file, else unchanged | `Ready`. Fires only for a new conversation, with its first prompt. Also deletes the files of other conversations of the same `agy.exe` (see below) |
+| `PreInvocation`, `invocationNum` 0 | `working` | `Thinking`, a new turn. Except right after a `Stop` that wasn't final (a subagent was running): then the same turn goes on |
+| `PreInvocation`, later calls | unchanged | unchanged |
+| `PreToolUse` | `working` | `Reading x` (`read_file`), `Editing x` (`edit_file`), `Writing x`, the model's `toolSummary` for `run_command` (else `Running <CommandLine>`), `Agent: <Role>` (`invoke_subagent`), `Using the browser`, else the `toolSummary` or `Using <tool>` |
+| `PreToolUse` `ask_question` | `needs_you` | `Has a question` |
+| `PostToolUse` | `working`, only after `Has a question` (answered); otherwise unchanged | `Thinking` |
+| `Stop`, `fullyIdle` false or `continuationActive` | unchanged | unchanged (a subagent or continuation still runs) |
+| A subagent's final `Stop`, right after such a `Stop` of the session | `idle` | `Done` (`event` `SubagentStop`) |
+| A subagent's final `Stop` while the session works | unchanged | unchanged (`event` `SubagentDone`: the session's next `Stop` counts as final) |
+| `Stop`, `terminationReason` `ERROR` | `needs_you` | `API error: ` + its `error` text, or `API error` |
+| `Stop`, `MAX_INVOCATIONS` / `MAX_FORCED_INVOCATIONS` | `needs_you` | `Stopped: step limit reached` |
+| `Stop`, `MAX_TOKEN_BUDGET_EXCEEDED` | `needs_you` | `Stopped: token budget reached` |
+| `Stop`, `USER_CANCELED` | `idle` | `Stopped` (documented; not seen live) |
+| `Stop`, other (`NO_TOOL_CALL`...) | `idle` | `Done` |
+
+What differs (all seen live):
+
+- **No permission event.** `PreToolUse` fires before the prompt and nothing while it waits,
+  so an approval wait shows as working (`Running ...`) until it goes quiet. Approving fires
+  `PostToolUse` when the tool is done; denying fires nothing.
+- **Esc fires nothing**, at a prompt or while the model thinks (no `Stop`, despite the
+  docs). The file stays `working` until the next prompt's `PreInvocation` 0, as with Claude
+  Code's Esc.
+- **No session end.** `/exit` fires nothing (the app clears the file once `agy.exe` has
+  gone), nor does `/new` (or `/clear`), which starts a new conversation in the same `agy.exe`.
+  As one `agy.exe` runs one conversation at a time, a `SessionStart` deletes the other
+  Antigravity files that name the same process (pid and start time).
+- **Resume** (`agy -c`) keeps the `conversationId` and fires no `SessionStart`: any event
+  creates the file.
+- **Subagents** are conversations of their own whose `rootConversationId` names the
+  session's. Their `PreToolUse`/`PostToolUse` go to the session's file (never creating it),
+  without changing its model or last `event`; their other events are ignored. While one runs,
+  the session's `Stop` has `fullyIdle` false; once it reports back (`send_message`), the
+  session calls the model again from `invocationNum` 0 for the same prompt. Its last `Stop`
+  can also come with `fullyIdle` false while the subagent finishes, and then the subagent's
+  final `Stop` is the turn's last event (seen live): that one ends the turn. A `PreInvocation`
+  0 of the session within 2 s after it goes on with the same turn (the subagent stopped just
+  before the session went on). It can also go the other way: Antigravity works out
+  `fullyIdle` as each hook runs, so when the subagent's `Stop` comes just before the
+  session's, the session's `Stop` can still say `fullyIdle` false to AgentLine's hook (and
+  true to a hook run a moment later; seen live). So a subagent's final `Stop` while the
+  session works is recorded (`event` `SubagentDone`), and the session's next `Stop` counts as
+  final unless the session did something else in between.
+- **`/model`** fires nothing; the next event's `modelName` has the new model.
+- No `mode` (the payload has no permission mode) and no `prompt_id`.
+
 ### Where the model comes from
 
 No hook carries the model except two: `SessionStart` has `model` (Claude Code can
@@ -292,7 +368,9 @@ are open, a notification starts with the agent's name.
 ## Privacy
 
 The hook never reads the transcript, credentials or any file outside the state folder.
-It never stores the prompt text, and it makes no network calls. Commands and file names
+It never stores the prompt text, and it makes no network calls. Antigravity's payload carries
+the prompt (`lastUserInput`), a subagent's instructions, an answered question (`result`) and
+transcript paths: none of them is read into a state file. Commands and file names
 appear in `action` only as a short one-line summary, with recognised secrets hidden; `cwd` and `turn_files` hold full paths,
 which stay in the state folder on this machine (the app shows the folder, the count, and the
 file names without their folders after `Done` / `Stopped`).

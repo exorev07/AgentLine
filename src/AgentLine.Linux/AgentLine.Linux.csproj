@@ -45,6 +45,7 @@
     <EmbeddedResource Include="Themes/Light.axaml" LogicalName="AgentLine.Themes.Light.axaml" />
     <EmbeddedResource Include="../AgentLine/Assets/ClaudeLogo.xaml" LogicalName="AgentLine.Assets.ClaudeLogo.xaml" />
     <EmbeddedResource Include="../AgentLine/Assets/OpenAILogo.xaml" LogicalName="AgentLine.Assets.OpenAILogo.xaml" />
+    <EmbeddedResource Include="../AgentLine/Assets/AntigravityLogo.xaml" LogicalName="AgentLine.Assets.AntigravityLogo.xaml" />
     <!-- JetBrains Mono for line 2 (SIL OFL 1.1), the Windows app's copy. -->
     <AvaloniaResource Include="../AgentLine/Assets/Fonts/JetBrainsMono-Regular.ttf" Link="Assets/Fonts/JetBrainsMono-Regular.ttf" />
     <EmbeddedResource Include="../AgentLine/Assets/Fonts/JetBrainsMono-Regular.ttf" LogicalName="AgentLine.Fonts.JetBrainsMono-Regular.ttf" />

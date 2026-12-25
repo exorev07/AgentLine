@@ -4,7 +4,8 @@ AgentLine for the XFCE panel: the same widget, session list and notifications as
 
 > [!IMPORTANT]
 > **Linux support is experimental.** So far it has been tried on one setup: Linux Mint 22.3, XFCE 4.18
-> on X11, with Claude Code 2.1.353 and Codex 0.174. There's no ready-made download yet, so you build it
+> on X11, with Claude Code 2.1.353 and Codex 0.174. Antigravity's CLI (`agy`) is set up too, but hasn't
+> been tried on Linux yet. There's no ready-made download yet, so you build it
 > from source with one script. If you try it elsewhere, please
 > [say how it went](https://github.com/exorev07/AgentLine/discussions).
 
@@ -64,7 +65,7 @@ The script lists everything it will change and asks before it starts. It needs n
 ~/.local/bin/agentline panel-widget add
 ```
 
-**4. Restart any open Claude Code or Codex sessions.** Codex asks once to review the new hooks: choose
+**4. Restart any open Claude Code, Codex or Antigravity sessions.** Codex asks once to review the new hooks: choose
 **Trust all**.
 
 The widget appears in the panel, just left of the tray, while a session is open.
@@ -76,7 +77,7 @@ The widget appears in the panel, just left of the tray, while a session is open.
 |---|---|
 | The app and the hook | `~/.local/share/AgentLine/` |
 | The `agentline` command | `~/.local/bin/`, if that folder exists. Never over a file that isn't AgentLine's |
-| AgentLine's hooks, next to any you already have | `~/.claude/settings.json` and, if Codex is installed, `~/.codex/hooks.json` (each backed up first) |
+| AgentLine's hooks, next to any you already have | `~/.claude/settings.json`; if Codex is installed, `~/.codex/hooks.json`; if Antigravity is installed, `~/.gemini/config/hooks.json` (each backed up first) |
 | Start at login | `~/.config/autostart/agentline.desktop` |
 | An applications menu entry, which opens the settings | `~/.local/share/applications/agentline.desktop` |
 | The JetBrains Mono font, for the widget | `~/.local/share/fonts/AgentLine/` |
@@ -91,8 +92,8 @@ turned it off. Use `./install.sh -y` to skip the question.
 ## Using it
 
 - **The widget** shows the session that most needs you: the action on line 1; the project, model and time
-  on line 2; then `+N` for your other sessions. The logo is coral (Claude Code) or periwinkle (Codex)
-  while working, amber while it needs you, and grey when done or quiet. Hover it for a tooltip with every
+  on line 2; then `+N` for your other sessions. The logo is coral (Claude Code), periwinkle (Codex)
+  or green (Antigravity) while working, amber while it needs you, and grey when done or quiet. Hover it for a tooltip with every
   session.
 - **Click the widget** to open the session list. Rest the pointer on a session to see its details. Esc, or
   a click elsewhere, closes the list.

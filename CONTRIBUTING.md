@@ -10,7 +10,7 @@ The form asks for what helps most:
 - your AgentLine version (right-click the widget or tray icon, or on Linux the session list: the
   version is the first line of the menu)
 - your Windows version, or your Linux distribution, desktop, and whether it's X11 or Wayland
-- which agent (Claude Code or Codex) and how it was running: Windows Terminal, the classic
+- which agent (Claude Code, Codex or Antigravity) and how it was running: Windows Terminal, the classic
   console, a Linux terminal or the VS Code extension
 - your taskbar setup, if the bug is about where the widget sits (alignment, size, position,
   auto-hide, display scaling)
@@ -25,7 +25,7 @@ For a security problem, don't open an issue: report it privately as
 
 ## Asking for another agent
 
-AgentLine supports Claude Code and Codex today and is meant for any coding agent.
+AgentLine supports Claude Code, Codex and Antigravity today and is meant for any coding agent.
 [Request an agent](https://github.com/exorev07/AgentLine/issues/new?template=agent_request.yml)
 and say which tool you use. A link to its docs on hooks, events or plugins helps a lot: support
 depends on the tool telling AgentLine what it's doing.

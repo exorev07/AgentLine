@@ -29,8 +29,8 @@
   <a href="https://github.com/exorev07/AgentLine/discussions">Ask a question</a>
 </p>
 
-AgentLine is a small taskbar widget for [Claude Code](https://code.claude.com/docs/en/overview)
-and [Codex](https://github.com/openai/codex). It shows whether each session is working, waiting
+AgentLine is a small taskbar widget for [Claude Code](https://code.claude.com/docs/en/overview),
+[Codex](https://github.com/openai/codex) and [Antigravity](https://antigravity.google). It shows whether each session is working, waiting
 for you or done, so you can get on with something else and come back when you're needed.
 
 ![A Codex session in Windows Terminal and Claude Code in VS Code work at the same time. The AgentLine widget on the taskbar shows the session that needs attention: amber while Claude Code waits for permission, then the Codex session once Claude Code is done. Hovering opens the panel with every session; clicking a row brings that session's window to the front, switching between Codex and VS Code. Working stretches are sped up](https://github.com/user-attachments/assets/a9a9daa2-f12e-4bd0-88a2-e7689edd0564)
@@ -72,7 +72,8 @@ AgentLine works with these agents:
 |---|---|
 | **Claude Code**, in a terminal or the VS Code extension | Supported |
 | **Codex CLI**, in a terminal | Supported |
-| Gemini CLI, Antigravity and others | Planned. [Request an agent](https://github.com/exorev07/AgentLine/issues/new?template=agent_request.yml) |
+| **Antigravity CLI** (`agy`), in a terminal | Supported on Windows; untested on Linux. The Antigravity app and IDE are untested |
+| Gemini CLI and others | Planned. [Request an agent](https://github.com/exorev07/AgentLine/issues/new?template=agent_request.yml) |
 
 ### Windows 11
 
@@ -86,7 +87,7 @@ AgentLine works with these agents:
    Or download `AgentLine-Setup-<version>.exe` from the
    [latest release](https://github.com/exorev07/AgentLine/releases/latest) and run it. Either way
    it needs no admin rights, and nothing else has to be installed.
-2. Restart any Claude Code or Codex sessions that were already open.
+2. Restart any Claude Code, Codex or Antigravity sessions that were already open.
 3. Codex asks once to review the new hooks: choose **Trust all**.
 
 The widget appears next to the tray as soon as a session is open.
@@ -139,8 +140,8 @@ Tried it on another distribution or desktop?
   replies, login tokens or cookies.
 - **One network call, on Windows only.** Once a day it asks GitHub for the latest version number.
   You can turn that off. The Linux app makes no network calls.
-- **Careful with your settings.** It adds only its own hooks to `~/.claude/settings.json` and
-  `~/.codex/hooks.json`, and backs each file up first.
+- **Careful with your settings.** It adds only its own hooks to `~/.claude/settings.json`,
+  `~/.codex/hooks.json` and `~/.gemini/config/hooks.json`, and backs each file up first.
 
 [Privacy in detail](docs/guide.md#privacy-in-detail)
 
@@ -148,11 +149,11 @@ Tried it on another distribution or desktop?
 
 ```text
 Claude Code ─┐
-             ├─ hooks ─▶ one small status file per session ─▶ AgentLine widget
-Codex ───────┘
+Codex ───────┼─ hooks ─▶ one small status file per session ─▶ AgentLine widget
+Antigravity ─┘
 ```
 
-Claude Code and Codex can run a program when something happens in a session: a *hook*. AgentLine's
+Claude Code, Codex and Antigravity can run a program when something happens in a session: a *hook*. AgentLine's
 hook writes the session's state to a file, and the app watches those files and updates the widget.
 [Read more](docs/guide.md#how-it-works)
 
@@ -228,11 +229,13 @@ On Windows, the licence texts of AgentLine, WPF-UI, JetBrains Mono and .NET ship
 ### Trademarks
 
 The Claude logo in the widget (`src/AgentLine/Assets/ClaudeLogo.xaml`) is a trademark of
-Anthropic, and the OpenAI logo shown for Codex sessions (`src/AgentLine/Assets/OpenAILogo.xaml`)
-is a trademark of OpenAI; neither is covered by this project's licence. The widget draws
-each as a single-colour shape in the session's state colour, only to show which tool a
-session runs in. The working colours (coral for Claude Code, periwinkle for Codex, taken
-from the Codex app icon) are AgentLine's choice, not official brand colours. The logos' shape data
+Anthropic, the OpenAI logo shown for Codex sessions (`src/AgentLine/Assets/OpenAILogo.xaml`)
+is a trademark of OpenAI, and the Google Antigravity logo shown for Antigravity sessions
+(`src/AgentLine/Assets/AntigravityLogo.xaml`) is a trademark of Google LLC; none is covered by
+this project's licence. The widget draws each as a single-colour shape in the session's state
+colour, only to show which tool a session runs in. The working colours (coral for Claude Code,
+periwinkle for Codex, taken from the Codex app icon, and green for Antigravity, taken from its
+logo) are AgentLine's choice, not official brand colours. The logos' shape data
 comes from [Simple Icons](https://simpleicons.org) (CC0) and
 [LobeHub Icons](https://github.com/lobehub/lobe-icons) (MIT). AgentLine's own logo (the app and
 tray icons) is the project's own design.

@@ -147,7 +147,7 @@ if ($Uninstall) {
     if (Test-Path -LiteralPath $Shortcut) { Remove-Item -LiteralPath $Shortcut }
 
     if (Test-Path -LiteralPath $InstallDir) { Remove-Item -LiteralPath $InstallDir -Recurse -Force }
-    Write-Host 'Done. Restart any running Claude Code or Codex sessions.'
+    Write-Host 'Done. Restart any running Claude Code, Codex or Antigravity sessions.'
     exit 0
 }
 
@@ -214,12 +214,12 @@ $shell = New-Object -ComObject WScript.Shell
 $link = $shell.CreateShortcut($Shortcut)
 $link.TargetPath = $AppExe
 $link.WorkingDirectory = $AppDir
-$link.Description = 'Shows what Claude Code and Codex are doing on the taskbar'
+$link.Description = 'Shows what Claude Code, Codex and Antigravity are doing on the taskbar'
 $link.Save()
 
 Start-Process -FilePath $AppExe -WorkingDirectory $AppDir
 
 Write-Host 'Installed and started AgentLine. It starts at login (Task Manager > Startup apps to turn off).'
-Write-Host 'New Claude Code and Codex sessions will pick up the hooks (restart running ones).'
+Write-Host 'New Claude Code, Codex and Antigravity sessions will pick up the hooks (restart running ones).'
 if (Test-Codex 'install') { Write-Host 'Codex asks once to trust the new hooks: choose Trust all.' }
 Write-Host "State files appear in: $(Join-Path $InstallDir 'state')"

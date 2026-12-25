@@ -12,8 +12,12 @@ namespace AgentLine;
 ///   Claude Code: ~/.claude/settings.json ("hooks" in its settings)
 ///   Codex:       ~/.codex/hooks.json (or under CODEX_HOME), only when Codex is installed,
 ///                i.e. that folder exists
-/// Both use the same layout: {"hooks": {"&lt;Event&gt;": [{"matcher": ..., "hooks": [{"type":
-/// "command", "command": ..., "timeout": ...}]}]}}.
+///   Antigravity: ~/.gemini/config/hooks.json, only when one of Antigravity's own folders in
+///                ~/.gemini exists (see AntigravityInstalled)
+/// Claude Code and Codex use the same layout: {"hooks": {"&lt;Event&gt;": [{"matcher": ...,
+/// "hooks": [{"type": "command", "command": ..., "timeout": ...}]}]}}. Antigravity's top-level
+/// keys are named groups instead, each with its own events; AgentLine's entries are the
+/// group "agentline" (see EditGroups).
 /// Run by the installer and install.ps1 as `AgentLine.exe --install-hooks` / `--remove-hooks`
 /// (see App); that run shows no window and exits with 0 (done, or nothing to change) or 1
 /// (failed, and the reason is in error.log).
@@ -30,8 +34,9 @@ public static class HookSetup
         string[] Events,
         string[] ToolEvents,   // events that take a tool-name matcher
         string Matcher,        // the matcher meaning "every tool"
-        string Command,
-        Func<string, int> Timeout);   // seconds, per event
+        Func<string, string> Command,   // per event (Antigravity's names the event)
+        Func<string, int> Timeout,      // seconds, per event
+        bool InOwnGroup = false);       // Antigravity's layout: our entries in a group of their own
 
     // The events the hook program handles for Claude Code (hooks/README.md). Claude Code may
     // run hook commands through Git Bash on Windows, so forward slashes and a quoted path:
@@ -45,9 +50,9 @@ public static class HookSetup
         "*",
 #if AGENTLINE_LINUX
         // Linux: Claude Code runs it as /bin/sh -c <command>. See LinuxQuoted.
-        LinuxQuoted(HookExe),
+        _ => LinuxQuoted(HookExe),
 #else
-        "\"" + HookExe.Replace('\\', '/') + "\"",
+        _ => "\"" + HookExe.Replace('\\', '/') + "\"",
 #endif
         _ => 10);
 
@@ -67,11 +72,37 @@ public static class HookSetup
 #if AGENTLINE_LINUX
         // Linux: Codex splits the command into arguments itself and runs it with no shell.
         // See LinuxQuoted.
-        LinuxQuoted(HookExe) + " --agent codex",
+        _ => LinuxQuoted(HookExe) + " --agent codex",
 #else
-        "& '" + HookExe.Replace("'", "''") + "' --agent codex",
+        _ => "& '" + HookExe.Replace("'", "''") + "' --agent codex",
 #endif
         evt => evt is "SessionEnd" or "Interrupt" ? 3 : 10);
+
+    // Antigravity runs hook commands with cmd.exe on Windows (sh on Linux), and loads only six
+    // events, of which the hook uses five (hooks/README.md). The event goes on the command line,
+    // as some builds left it out of the payload. Its matcher is a regular expression too, but
+    // "*" means every tool there (docs, and seen live).
+    // "call" first, so the command never starts with a quote: when cmd.exe is given a command
+    // that does, it may take off that quote and the last one, depending on how it is started
+    // and on whether the path holds ( ) & and the like (tried: a plain quoted path failed under
+    // one of the three ways with "odd (x) & y" in it; this form ran under all three). No trust
+    // prompt here, unlike Codex, but never change these commands either: existing installs
+    // would then hold the old entries until reinstalled.
+    private static Target Antigravity => new(
+        "Antigravity",
+        ["SessionStart", "PreInvocation", "PreToolUse", "PostToolUse", "Stop"],
+        ["PreToolUse", "PostToolUse"],
+        "*",
+#if AGENTLINE_LINUX
+        evt => LinuxQuoted(HookExe) + " --agent antigravity --event " + evt,
+#else
+        evt => "call \"" + HookExe + "\" --agent antigravity --event " + evt,
+#endif
+        _ => 10,
+        InOwnGroup: true);
+
+    // The name of AgentLine's group in Antigravity's hooks.json.
+    private const string GroupName = "agentline";
 
     // How our own entries are recognised: their command names the hook program.
     private const string Marker = "agentline-hook";
@@ -100,6 +131,20 @@ public static class HookSetup
     public static readonly string DefaultSettingsPath = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".claude", "settings.json");
 
+    private static string GeminiHome =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".gemini");
+
+    private static string AntigravityHooksPath => Path.Combine(GeminiHome, "config", "hooks.json");
+
+    /// <summary>
+    /// Whether Antigravity is installed: one of the folders its CLI, app or IDE keep in
+    /// ~/.gemini. Not ~/.gemini alone, which Gemini CLI uses too. A folder left behind by an
+    /// earlier install also counts; that only adds a hooks file nobody reads.
+    /// </summary>
+    private static bool AntigravityInstalled =>
+        new[] { "antigravity", "antigravity-cli", "antigravity-ide" }
+            .Any(name => Directory.Exists(Path.Combine(GeminiHome, name)));
+
     /// <summary>Codex's folder: CODEX_HOME if set, else ~/.codex.</summary>
     private static string CodexHome =>
         Environment.GetEnvironmentVariable("CODEX_HOME") is { Length: > 0 } home
@@ -107,9 +152,10 @@ public static class HookSetup
             : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".codex");
 
     /// <summary>
-    /// Handles `--install-hooks` / `--remove-hooks`. For tests, `--settings-path &lt;file&gt;` and
-    /// `--codex-hooks-path &lt;file&gt;` name the files instead; with --settings-path alone Codex's
-    /// file is left out. Returns the exit code, or null when the arguments ask for neither.
+    /// Handles `--install-hooks` / `--remove-hooks`. For tests, `--settings-path &lt;file&gt;`,
+    /// `--codex-hooks-path &lt;file&gt;` and `--antigravity-hooks-path &lt;file&gt;` name the files
+    /// instead; then only the files named are changed. Returns the exit code, or null when the
+    /// arguments ask for neither.
     /// </summary>
     public static int? RunFromCommandLine(string[] args)
     {
@@ -120,7 +166,8 @@ public static class HookSetup
 
         string? claudePath = ArgAfter(args, "--settings-path");
         string? codexPath = ArgAfter(args, "--codex-hooks-path");
-        bool testing = claudePath != null || codexPath != null;
+        string? antigravityPath = ArgAfter(args, "--antigravity-hooks-path");
+        bool testing = claudePath != null || codexPath != null || antigravityPath != null;
 
         int exitCode = 0;
         if (!testing || claudePath != null)
@@ -132,6 +179,12 @@ public static class HookSetup
         bool codexThere = codexPath != null || (install ? Directory.Exists(CodexHome) : File.Exists(codexFile));
         if ((!testing || codexPath != null) && codexThere)
             exitCode |= Run(Codex, codexFile, install);
+
+        // Antigravity the same way.
+        string antigravityFile = antigravityPath ?? AntigravityHooksPath;
+        bool antigravityThere = antigravityPath != null || (install ? AntigravityInstalled : File.Exists(antigravityFile));
+        if ((!testing || antigravityPath != null) && antigravityThere)
+            exitCode |= Run(Antigravity, antigravityFile, install);
 
         return exitCode;
     }
@@ -166,12 +219,13 @@ public static class HookSetup
     /// <summary>
     /// The settings window's "Remove hooks" button: takes AgentLine's hooks out of each agent's
     /// file, as the uninstaller does, and leaves the user's own hooks. A missing file is left
-    /// missing (NoneThere). Failures are logged to error.log.
+    /// missing (NoneThere). Failures are logged to error.log. One result per agent, by name.
     /// </summary>
-    public static (Outcome ClaudeCode, Outcome Codex) RemoveFromAgents()
+    public static IReadOnlyList<(string Agent, Outcome Outcome)> RemoveFromAgents()
     {
-        return (Remove(ClaudeCode, DefaultSettingsPath),
-                Remove(Codex, Path.Combine(CodexHome, "hooks.json")));
+        return [(ClaudeCode.Name, Remove(ClaudeCode, DefaultSettingsPath)),
+                (Codex.Name, Remove(Codex, Path.Combine(CodexHome, "hooks.json"))),
+                (Antigravity.Name, Remove(Antigravity, AntigravityHooksPath))];
 
         static Outcome Remove(Target target, string path)
         {
@@ -191,19 +245,21 @@ public static class HookSetup
 
     /// <summary>
     /// The settings window's "Add hooks" button: adds AgentLine's hooks for each agent that is
-    /// installed (its folder exists: ~/.claude, and CODEX_HOME or ~/.codex), e.g. one installed
-    /// after AgentLine. The same edit the installer makes; a file already set up isn't touched.
-    /// Failures are logged to error.log.
+    /// installed (its folder exists: ~/.claude, CODEX_HOME or ~/.codex, Antigravity's folders
+    /// in ~/.gemini), e.g. one installed after AgentLine. The same edit the installer makes; a
+    /// file already set up isn't touched. Failures are logged to error.log. One result per
+    /// agent, by name.
     /// </summary>
-    public static (Outcome ClaudeCode, Outcome Codex) AddForInstalledAgents()
+    public static IReadOnlyList<(string Agent, Outcome Outcome)> AddForInstalledAgents()
     {
         string claudeHome = Path.GetDirectoryName(DefaultSettingsPath)!;
-        return (Add(ClaudeCode, claudeHome, DefaultSettingsPath),
-                Add(Codex, CodexHome, Path.Combine(CodexHome, "hooks.json")));
+        return [(ClaudeCode.Name, Add(ClaudeCode, Directory.Exists(claudeHome), DefaultSettingsPath)),
+                (Codex.Name, Add(Codex, Directory.Exists(CodexHome), Path.Combine(CodexHome, "hooks.json"))),
+                (Antigravity.Name, Add(Antigravity, AntigravityInstalled, AntigravityHooksPath))];
 
-        static Outcome Add(Target target, string home, string path)
+        static Outcome Add(Target target, bool installed, string path)
         {
-            if (!Directory.Exists(home))
+            if (!installed)
                 return Outcome.NotInstalled;
             try
             {
@@ -244,27 +300,9 @@ public static class HookSetup
         }
         JsonNode? before = settings.DeepClone();
 
-        JsonObject hooks;
-        if (settings["hooks"] is JsonObject existing)
-            hooks = existing;
-        else if (settings["hooks"] is null)
-            settings["hooks"] = hooks = new JsonObject();
-        else
-            throw new InvalidDataException($"\"hooks\" in {path} is not an object; left untouched.");
-
-        // Already as wanted, wherever ours stand among the user's own hooks: removing and adding
-        // them again would move them to the end, and so rewrite the file for nothing.
-        if (install && AlreadyInstalled(hooks, target))
+        // Already as wanted: false, and the file is left as it is.
+        if (!(target.InOwnGroup ? EditGroups(settings, target, install, path) : EditHooks(settings, target, install, path)))
             return false;
-
-        RemoveOurs(hooks);
-        if (install)
-        {
-            foreach (string evt in target.Events)
-                AddOurs(hooks, evt, target);
-        }
-        if (hooks.Count == 0)
-            settings.Remove("hooks");
 
         // Nothing to change (already installed, or nothing to remove): don't rewrite the file,
         // or every reinstall would leave another identical backup behind.
@@ -295,6 +333,126 @@ public static class HookSetup
         File.Move(temp, path, overwrite: true);
         return true;
     }
+
+    // Claude Code's and Codex's layout: our entries among the user's own in "hooks".
+    // False when they are already as wanted.
+    private static bool EditHooks(JsonObject settings, Target target, bool install, string path)
+    {
+        JsonObject hooks;
+        if (settings["hooks"] is JsonObject existing)
+            hooks = existing;
+        else if (settings["hooks"] is null)
+            settings["hooks"] = hooks = new JsonObject();
+        else
+            throw new InvalidDataException($"\"hooks\" in {path} is not an object; left untouched.");
+
+        // Already as wanted, wherever ours stand among the user's own hooks: removing and adding
+        // them again would move them to the end, and so rewrite the file for nothing.
+        if (install && AlreadyInstalled(hooks, target))
+            return false;
+
+        RemoveOurs(hooks);
+        if (install)
+        {
+            foreach (string evt in target.Events)
+                AddOurs(hooks, evt, target);
+        }
+        if (hooks.Count == 0)
+            settings.Remove("hooks");
+        return true;
+    }
+
+    // Antigravity's layout: {"<group>": {"enabled": ..., "<Event>": [handler, or for a tool event
+    // {"matcher": ..., "hooks": [handler, ...]}, ...]}, ...}. Ours is the group "agentline",
+    // written whole. Our entries anywhere else (e.g. copied into another group by hand) are taken
+    // out, as for the other agents, and a group left with nothing but "enabled" goes too.
+    // False when ours are already as wanted.
+    private static bool EditGroups(JsonObject root, Target target, bool install, string path)
+    {
+        JsonObject wanted = OurGroup(target);
+        if (install && root[GroupName] is JsonObject current && JsonNode.DeepEquals(current, wanted)
+            && !root.Any(p => p.Key != GroupName && HasOurs(p.Value)))
+            return false;
+
+        foreach (string name in root.Select(p => p.Key).ToList())
+        {
+            if (root[name] is not JsonObject group || !RemoveOursFromGroup(group))
+                continue;
+            if (group.All(p => p.Key == "enabled"))
+                root.Remove(name);
+        }
+        if (install)
+        {
+            // Something of the user's own under our name, with ours taken out: not ours to replace.
+            if (root.ContainsKey(GroupName))
+                throw new InvalidDataException($"{path} has a hook group \"{GroupName}\" that isn't AgentLine's; left untouched.");
+            root[GroupName] = wanted;
+        }
+        return true;
+    }
+
+    private static JsonObject OurGroup(Target target)
+    {
+        var group = new JsonObject();
+        foreach (string evt in target.Events)
+        {
+            var handler = new JsonObject
+            {
+                ["type"] = "command",
+                ["command"] = target.Command(evt),
+                ["timeout"] = target.Timeout(evt),
+            };
+            group[evt] = target.ToolEvents.Contains(evt)
+                ? new JsonArray(new JsonObject { ["matcher"] = target.Matcher, ["hooks"] = new JsonArray(handler) })
+                : new JsonArray(handler);
+        }
+        return group;
+    }
+
+    // Takes our handlers out of one Antigravity group; a matcher entry or event left empty by
+    // that goes too. True when anything was taken out. Anything not shaped like a hook list
+    // is left as it is.
+    private static bool RemoveOursFromGroup(JsonObject group)
+    {
+        bool removed = false;
+        foreach (string evt in group.Select(p => p.Key).ToList())
+        {
+            if (group[evt] is not JsonArray entries)
+                continue;
+            bool removedHere = false;
+            for (int i = entries.Count - 1; i >= 0; i--)
+            {
+                if (IsOurs(entries[i]))
+                {
+                    entries.RemoveAt(i);
+                    removedHere = true;
+                }
+                else if (entries[i] is JsonObject wrapper && wrapper["hooks"] is JsonArray inner && inner.Any(IsOurs))
+                {
+                    for (int j = inner.Count - 1; j >= 0; j--)
+                    {
+                        if (IsOurs(inner[j]))
+                            inner.RemoveAt(j);
+                    }
+                    if (inner.Count == 0)
+                        entries.RemoveAt(i);
+                    removedHere = true;
+                }
+            }
+            if (removedHere && entries.Count == 0)
+                group.Remove(evt);
+            removed |= removedHere;
+        }
+        return removed;
+    }
+
+    // Whether any handler in this part of the file is ours.
+    private static bool HasOurs(JsonNode? node) => node switch
+    {
+        JsonObject o => IsOurs(o) || o.Any(p => HasOurs(p.Value)),
+        JsonArray a => a.Any(HasOurs),
+        _ => false,
+    };
 
 #if AGENTLINE_LINUX
     // The file a symlink finally points to (through any chain of links, relative ones from the
@@ -390,7 +548,7 @@ public static class HookSetup
         entry["hooks"] = new JsonArray(new JsonObject
         {
             ["type"] = "command",
-            ["command"] = target.Command,
+            ["command"] = target.Command(evt),
             ["timeout"] = target.Timeout(evt),
         });
         return entry;

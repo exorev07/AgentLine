@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Builds the Linux hook (hooks/linux/agentline-hook.csproj), runs it against sample Claude Code
-# and Codex events and checks the state files it writes: the scenarios of hooks/test-hook.ps1,
-# plus payloads shaped like the ones Claude Code and Codex sent on Linux (made-up values).
+# Builds the Linux hook (hooks/linux/agentline-hook.csproj), runs it against sample Claude Code,
+# Codex and Antigravity events and checks the state files it writes: the scenarios of hooks/test-hook.ps1,
+# plus payloads shaped like the ones Claude Code and Codex sent on Linux and agy sent on Windows
+# (made-up values).
 # Uses a temporary state folder, so it never touches real state.
 #
 #   hooks/linux/test-hook.sh                 build, then test
@@ -674,6 +675,84 @@ send '"hook_event_name":"Interrupt"'
 send '"hook_event_name":"PostModelRequest","status":"failed"'
 check_state 'claude code ignores Codex-only events (--agent claude-code works too)' working Thinking
 send '"hook_event_name":"SessionEnd","reason":"exit"'
+
+# ---------------------------------------------------------------- Antigravity
+# Antigravity's CLI runs "--agent antigravity --event <Event>": camelCase payloads, the tool in
+# toolCall (shaped like agy 1.6.4's on Windows; made-up values). It must print an answer.
+echo 'Antigravity'
+cid=aaaaaaaa-1111-2222-3333-444444444444
+child=bbbbbbbb-1111-2222-3333-444444444444
+file=$state_dir/antigravity-$cid.json
+agy_out=$work/agy-out
+# send_agy EVENT FIELDS [CONVERSATION [ROOT]]
+send_agy() {
+    local conv=${3:-$cid}
+    printf '{"conversationId":"%s","rootConversationId":"%s","cwd":"%s","workspacePaths":["%s"],"modelName":"gemini-helium-low","lastUserInput":"secret prompt text","transcriptPath":"/home/someone/ignored.jsonl","hookEventName":"%s"%s}' \
+        "$conv" "${4:-$conv}" "$cwd" "$cwd" "$1" "${2:+,$2}" | "$hook" --agent antigravity --event "$1" > "$agy_out"
+    local rc=$?
+    if [ $rc -ne 0 ]; then echo "hook exited with $rc"; exit 1; fi
+}
+agy_stop() { echo '"executionNum":0,"terminationReason":"'"$1"'","error":"'"${3:-}"'","fullyIdle":'"${2:-true}"',"continuationActive":false'; }
+
+send_agy PreToolUse '"toolCall":{"id":"c1","name":"read_file","args":{"Path":"/work/my-project/a.py"}}'
+check 'agy: PreToolUse prints allow' eq "$(cat "$agy_out")" '{"decision":"allow"}'
+rm -f "$file"
+check 'agy: garbage input still prints allow' eq "$(echo 'not json' | "$hook" --agent antigravity --event PreToolUse)" '{"decision":"allow"}'
+check 'agy: other events print {}' eq "$(echo '' | "$hook" --agent antigravity --event Stop)" '{}'
+
+export AGENTLINE_PROCESS_NAMES=$me_comm
+send_agy SessionStart ''
+check_state 'agy: session start -> idle, ready' idle Ready
+check 'agy: agent, model, project' is_true 's["agent"] == "antigravity" and s["model"] == "gemini-helium-low" and s["project"] == "my-project"'
+check 'agy: records the process id' eq "$(val 's["agent_pid"]')" $$
+check 'agy: prompt text and transcript path not stored' eq "$(grep -c 'secret\|ignored' "$file")" 0
+send_agy PreInvocation '"invocationNum":0'
+check_state 'agy: first model call -> working' working Thinking
+turn=$(val 's["turn_started_at"]')
+send_agy PreToolUse '"toolCall":{"id":"c2","name":"edit_file","args":{"Path":"/work/my-project/src/app.py","Target":"a","Replacement":"b"}}'
+check_state 'agy: edit_file' working 'Editing app.py'
+send_agy PreToolUse '"toolCall":{"id":"c3","name":"run_command","args":{"CommandLine":"python3 -m unittest","toolSummary":"Run unit tests"}}'
+check_state 'agy: run_command with its summary' working 'Run unit tests'
+send_agy PreInvocation '"invocationNum":1'
+check_state 'agy: a later model call changes nothing' working 'Run unit tests'
+send_agy PreToolUse '"toolCall":{"id":"c4","name":"ask_question","args":{"questions":[{"question":"Which?"}]}}'
+check_state 'agy: ask_question -> needs you' needs_you 'Has a question'
+send_agy PostToolUse '"toolCall":{"id":"c4","name":"ask_question","args":{}},"result":"the answer","error":""'
+check_state 'agy: question answered -> working' working Thinking
+send_agy PreToolUse '"toolCall":{"id":"c5","name":"invoke_subagent","args":{"Prompt":"secret","Role":"README Reader"}}'
+send_agy Stop "$(agy_stop NO_TOOL_CALL false)"
+check_state 'agy: a Stop while a subagent runs keeps working' working 'Agent: README Reader'
+send_agy SessionStart '' "$child" "$cid"
+send_agy PreToolUse '"toolCall":{"id":"c6","name":"read_file","args":{"Path":"/work/my-project/README.md"}}' "$child" "$cid"
+check 'agy: a subagent gets no file of its own' test ! -e "$state_dir/antigravity-$child.json"
+check_state 'agy: subagent tool shows on the session' working 'Reading README.md'
+send_agy Stop "$(agy_stop NO_TOOL_CALL)" "$child" "$cid"
+send_agy PreInvocation '"invocationNum":0'
+check 'agy: session resumes after its subagent in the same turn' is_true 's["turn_started_at"] == "'"$turn"'" and s["turn_tool_calls"] == 5'
+send_agy Stop "$(agy_stop NO_TOOL_CALL)"
+check_state 'agy: stop -> done' idle Done
+# The session's last Stop not final, the subagent's Stop the turn's last event: that ends it.
+send_agy PreInvocation '"invocationNum":0'
+send_agy Stop "$(agy_stop NO_TOOL_CALL false)"
+send_agy Stop "$(agy_stop NO_TOOL_CALL)" "$child" "$cid"
+check_state 'agy: a subagent Stop ends a turn that waits only for it' idle Done
+# The other way round: the subagent's Stop first, then the session's still says fullyIdle false.
+send_agy PreInvocation '"invocationNum":0'
+send_agy Stop "$(agy_stop NO_TOOL_CALL)" "$child" "$cid"
+check_state 'agy: subagent done while the session works: no change yet' working Thinking
+send_agy Stop "$(agy_stop NO_TOOL_CALL false)"
+check_state 'agy: then the session Stop counts as final' idle Done
+send_agy Stop "$(agy_stop ERROR true 'quota exceeded')"
+check_state 'agy: error -> API error' needs_you 'API error: quota exceeded'
+send_agy Stop "$(agy_stop MAX_INVOCATIONS)"
+check_state 'agy: step limit' needs_you 'Stopped: step limit reached'
+send_agy Stop "$(agy_stop USER_CANCELED)"
+check_state 'agy: cancelled -> stopped' idle Stopped
+# /new: a new conversation in the same agy drops the old one.
+send_agy SessionStart '' cccccccc-1111-2222-3333-444444444444
+check 'agy: a new conversation in the same agy drops the old one' test ! -e "$file" -a -e "$state_dir/antigravity-cccccccc-1111-2222-3333-444444444444.json"
+unset AGENTLINE_PROCESS_NAMES
+rm -f "$state_dir"/antigravity-*.json
 
 hook_args=(--agent codex)
 file=$state_dir/codex-$sid.json

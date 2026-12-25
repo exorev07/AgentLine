@@ -1,8 +1,8 @@
 # Tests `AgentLine.exe --install-hooks` / `--remove-hooks` (src/AgentLine/HookSetup.cs) on
-# scratch settings files in a temp folder, for Claude Code (settings.json) and Codex
-# (hooks.json). The real ~/.claude/settings.json is only read, to check that an install on a
-# copy of it changes nothing when the hooks are already in place; the real Codex hooks.json
-# must come out byte-identical.
+# scratch settings files in a temp folder, for Claude Code (settings.json), Codex (hooks.json)
+# and Antigravity (~/.gemini/config/hooks.json). The real ~/.claude/settings.json is only read,
+# to check that an install on a copy of it changes nothing when the hooks are already in place;
+# the real Codex and Antigravity hooks.json must come out byte-identical.
 #
 #   powershell -ExecutionPolicy Bypass -File installer\test-hook-setup.ps1 [-Exe <AgentLine.exe>]
 #
@@ -36,6 +36,10 @@ function Invoke-CodexSetup([string]$mode, [string]$path) {
     $p = Start-Process -FilePath $Exe -ArgumentList "--$mode-hooks", '--codex-hooks-path', "`"$path`"" -Wait -PassThru
     return $p.ExitCode
 }
+function Invoke-AgySetup([string]$mode, [string]$path) {
+    $p = Start-Process -FilePath $Exe -ArgumentList "--$mode-hooks", '--antigravity-hooks-path', "`"$path`"" -Wait -PassThru
+    return $p.ExitCode
+}
 function Assert-True([string]$name, [bool]$ok) {
     if ($ok) { Write-Host "  ok    $name" } else { Write-Host "  FAIL  $name" -ForegroundColor Red; $script:failed++ }
 }
@@ -50,6 +54,8 @@ function Get-Ours($json) {
 
 $realCodex = Join-Path $(if ($env:CODEX_HOME) { $env:CODEX_HOME } else { Join-Path $HOME '.codex' }) 'hooks.json'
 $realCodexBefore = if (Test-Path -LiteralPath $realCodex) { [IO.File]::ReadAllBytes($realCodex) } else { $null }
+$realAgy = Join-Path $HOME '.gemini\config\hooks.json'
+$realAgyBefore = if (Test-Path -LiteralPath $realAgy) { [IO.File]::ReadAllBytes($realAgy) } else { $null }
 
 try {
     Write-Host 'No settings file'
@@ -197,6 +203,87 @@ try {
     Assert-True 'remove: only ours gone' ((Get-Ours $j) -eq 0 -and $j.hooks.Stop[0].hooks[0].command -eq 'notify.exe')
     Set-Content -LiteralPath $codexFile -Value '{ "hooks": ' -Encoding UTF8
     Assert-True 'broken Codex file: exit code 1, untouched' ((Invoke-CodexSetup install $codexFile) -eq 1 -and (Get-Content -LiteralPath $codexFile -Raw).Trim() -eq '{ "hooks":')
+
+    Write-Host 'Antigravity hooks.json'
+    $agyFile = Join-Path $dir 'gemini\config\hooks.json'
+    $codexBefore = Get-Content -LiteralPath $codexFile -Raw
+    Assert-True 'exit code 0, file and folder made' ((Invoke-AgySetup install $agyFile) -eq 0 -and (Test-Path -LiteralPath $agyFile))
+    Assert-True 'other agents'' files not touched by an Antigravity-only run' ((Get-Content -LiteralPath $file -Raw) -eq $claudeBefore -and (Get-Content -LiteralPath $codexFile -Raw) -eq $codexBefore)
+    $j = Get-Content -LiteralPath $agyFile -Raw | ConvertFrom-Json
+    $g = $j.agentline
+    Assert-True 'one group, "agentline", with the five events' (@($j.PSObject.Properties).Count -eq 1 -and
+        (@($g.PSObject.Properties.Name) -join ',') -eq 'SessionStart,PreInvocation,PreToolUse,PostToolUse,Stop')
+    Assert-True 'tool events wrapped with matcher *' ($g.PreToolUse[0].matcher -eq '*' -and $g.PostToolUse[0].hooks[0].command -like '*--event PostToolUse')
+    Assert-True 'other events: plain handlers' ($null -eq $g.Stop[0].PSObject.Properties['matcher'] -and $g.Stop[0].type -eq 'command' -and $g.Stop[0].timeout -eq 10)
+    $command = $g.Stop[0].command
+    Assert-True 'cmd command: call, quoted path, agent and event' ($command -match '^call ".+\\agentline-hook\.exe" --agent antigravity --event Stop$')
+
+    # The command must really run in cmd.exe, as Antigravity runs it, and print its answer:
+    # try it with the hook just built in hooks\bin (if there), from a folder with ( ) & in its
+    # name, on a scratch state folder.
+    if (Test-Path -LiteralPath $builtHook) {
+        $oddDir = Join-Path $dir 'odd (x) & y'
+        New-Item -ItemType Directory -Path $oddDir | Out-Null
+        Copy-Item -LiteralPath $builtHook -Destination $oddDir
+        $tryCommand = ($g.PreToolUse[0].hooks[0].command -replace '"[^"]+"', ('"' + (Join-Path $oddDir 'agentline-hook.exe') + '"'))
+        $env:AGENTLINE_STATE_DIR = Join-Path $dir 'state'
+        $in = Join-Path $dir 'agy-event.json'
+        [IO.File]::WriteAllText($in, '{"conversationId":"agy1","cwd":"C:\\x\\demo","toolCall":{"name":"read_file","args":{"Path":"C:\\x\\demo\\a.py"}}}')
+        # The three ways a program may hand cmd.exe a command line.
+        foreach ($how in @(@('/c', "/c $tryCommand"), @('/c in quotes', "/c `"$tryCommand`""), @('/s /c', "/s /c `"$tryCommand`""))) {
+            $psi = New-Object Diagnostics.ProcessStartInfo 'cmd.exe', $how[1]
+            $psi.UseShellExecute = $false; $psi.RedirectStandardInput = $true; $psi.RedirectStandardOutput = $true
+            $p = [Diagnostics.Process]::Start($psi)
+            $p.StandardInput.Write([IO.File]::ReadAllText($in)); $p.StandardInput.Close()
+            $out = $p.StandardOutput.ReadToEnd(); $p.WaitForExit()
+            Assert-True "command runs in cmd.exe $($how[0]) and prints allow" ($out -eq '{"decision":"allow"}')
+        }
+        $env:AGENTLINE_STATE_DIR = $null
+        Assert-True 'and writes an Antigravity state file' (Test-Path -LiteralPath (Join-Path $dir 'state\antigravity-agy1.json'))
+    }
+
+    $agyBefore = Get-Content -LiteralPath $agyFile -Raw
+    Assert-True 'install again: unchanged, no backup' ((Invoke-AgySetup install $agyFile) -eq 0 -and (Get-Content -LiteralPath $agyFile -Raw) -eq $agyBefore -and
+        @(Get-ChildItem -LiteralPath (Split-Path $agyFile) -Filter 'hooks.json.agentline-backup-*').Count -eq 0)
+    $agyUser = @'
+{
+  "notify": {
+    "Stop": [ { "type": "command", "command": "notify.exe", "timeout": 5 } ]
+  },
+  "off": {
+    "enabled": false,
+    "PreToolUse": [ { "matcher": "run_command", "hooks": [ { "command": "guard.exe" } ] } ]
+  },
+  "copied": {
+    "Stop": [ { "type": "command", "command": "\"C:\\old\\agentline-hook.exe\" --agent antigravity --event Stop" } ],
+    "PreToolUse": [ { "matcher": "*", "hooks": [ { "command": "\"C:\\old\\agentline-hook.exe\" --agent antigravity --event PreToolUse" }, { "command": "mine.exe" } ] } ]
+  }
+}
+'@
+    Set-Content -LiteralPath $agyFile -Value $agyUser -Encoding UTF8
+    $userBefore = (Get-Content -LiteralPath $agyFile -Raw | ConvertFrom-Json)
+    Assert-True 'install into a file with other groups: exit code 0' ((Invoke-AgySetup install $agyFile) -eq 0)
+    $j = Get-Content -LiteralPath $agyFile -Raw | ConvertFrom-Json
+    Assert-True 'their groups kept as they were' (($j.notify | ConvertTo-Json -Depth 9) -eq ($userBefore.notify | ConvertTo-Json -Depth 9) -and
+        ($j.off | ConvertTo-Json -Depth 9) -eq ($userBefore.off | ConvertTo-Json -Depth 9))
+    Assert-True 'a copy of ours elsewhere taken out, their own hook beside it kept' ($null -eq $j.copied.PSObject.Properties['Stop'] -and
+        @($j.copied.PreToolUse[0].hooks).Count -eq 1 -and $j.copied.PreToolUse[0].hooks[0].command -eq 'mine.exe')
+    Assert-True 'ours added after theirs' ((@($j.PSObject.Properties.Name) -join ',') -eq 'notify,off,copied,agentline')
+    Assert-True 'a backup made' (@(Get-ChildItem -LiteralPath (Split-Path $agyFile) -Filter 'hooks.json.agentline-backup-*').Count -eq 1)
+    Assert-True 'remove: exit code 0' ((Invoke-AgySetup remove $agyFile) -eq 0)
+    $j = Get-Content -LiteralPath $agyFile -Raw | ConvertFrom-Json
+    Assert-True 'remove: our group gone, theirs kept' ((@($j.PSObject.Properties.Name) -join ',') -eq 'notify,off,copied')
+    Set-Content -LiteralPath $agyFile -Value '{ "agentline": { "Stop": [ { "command": "someone-else.exe" } ] } }' -Encoding UTF8
+    Assert-True 'a group "agentline" that is not ours: exit code 1, untouched' ((Invoke-AgySetup install $agyFile) -eq 1 -and
+        (Get-Content -LiteralPath $agyFile -Raw).Contains('someone-else.exe'))
+    Remove-Item -LiteralPath $agyFile
+    Assert-True 'install then remove from nothing: an empty object left' ((Invoke-AgySetup install $agyFile) -eq 0 -and (Invoke-AgySetup remove $agyFile) -eq 0 -and
+        (Get-Content -LiteralPath $agyFile -Raw).Trim() -eq '{}')
+    Set-Content -LiteralPath $agyFile -Value '[1, 2]' -Encoding UTF8
+    Assert-True 'not a JSON object: exit code 1, untouched' ((Invoke-AgySetup install $agyFile) -eq 1 -and (Get-Content -LiteralPath $agyFile -Raw).Trim() -eq '[1, 2]')
+
+    $realAgyAfter = if (Test-Path -LiteralPath $realAgy) { [IO.File]::ReadAllBytes($realAgy) } else { $null }
+    Assert-True 'real Antigravity hooks.json untouched' ([Convert]::ToBase64String([byte[]]@($realAgyBefore)) -eq [Convert]::ToBase64String([byte[]]@($realAgyAfter)))
 
     $realCodexAfter = if (Test-Path -LiteralPath $realCodex) { [IO.File]::ReadAllBytes($realCodex) } else { $null }
     Assert-True 'real Codex hooks.json untouched' ([Convert]::ToBase64String([byte[]]@($realCodexBefore)) -eq [Convert]::ToBase64String([byte[]]@($realCodexAfter)))

@@ -18,6 +18,7 @@
     <SolidColorBrush x:Key="AccentBrush" Color="#b3a4f2"/>         <!-- AgentLine's own accent, lavender: settings, menu title, (i) notes -->
     <SolidColorBrush x:Key="ClaudeCodeWorkingBrush" Color="#d97757"/>  <!-- logo while working: each agent in its own colour (Agents.cs) -->
     <SolidColorBrush x:Key="CodexWorkingBrush" Color="#7a9dff"/>   <!-- periwinkle, the middle of Codex's own icon gradient -->
+    <SolidColorBrush x:Key="AntigravityWorkingBrush" Color="#34c27a"/>   <!-- green, the one colour of Antigravity's logo clear of coral, amber and periwinkle -->
     <SolidColorBrush x:Key="NeedsYouBrush" Color="#e5a54b"/>       <!-- logo and action when it needs you -->
     <SolidColorBrush x:Key="AlertBrush" Color="#e04a61"/>          <!-- crimson: settings banner when the widget is hidden -->
     <SolidColorBrush x:Key="IdleBrush" Color="#6b6a66"/>           <!-- logo when idle, the "|" -->

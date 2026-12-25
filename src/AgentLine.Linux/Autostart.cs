@@ -86,7 +86,7 @@ public static class Autostart
         text.Append("[Desktop Entry]\n");
         text.Append("Type=Application\n");
         text.Append("Name=AgentLine\n");
-        text.Append("Comment=Shows what Claude Code and Codex are doing, in the panel\n");
+        text.Append("Comment=Shows what Claude Code, Codex and Antigravity are doing, in the panel\n");
         text.Append("Exec=").Append(string.Join(" ", SelfLaunch.Words().Select(DesktopQuote))).Append('\n');
         text.Append("Terminal=false\n");
         text.Append("X-GNOME-Autostart-enabled=").Append(on ? "true" : "false").Append('\n');
@@ -162,7 +162,7 @@ public static class AppMenuEntry
         text.Append("[Desktop Entry]\n");
         text.Append("Type=Application\n");
         text.Append("Name=AgentLine\n");
-        text.Append("Comment=Shows what Claude Code and Codex are doing, in the panel: settings\n");
+        text.Append("Comment=Shows what Claude Code, Codex and Antigravity are doing, in the panel: settings\n");
         text.Append("Exec=").Append(string.Join(" ", SelfLaunch.Words().Append("settings").Select(Autostart.DesktopQuote))).Append('\n');
         text.Append("Icon=").Append(File.Exists(icon) ? icon : "preferences-system").Append('\n');
         text.Append("Terminal=false\n");

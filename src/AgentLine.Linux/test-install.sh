@@ -184,7 +184,7 @@ check 'uninstall: launcher gone, ~/.local/bin kept' eq "$(test -e "$launcher" &&
 check 'uninstall: the backups are kept' eq "$(ls "$home/.claude" | grep -c agentline-backup)" 2
 check 'uninstall: the cached pictures gone' test ! -e "$home/.cache/AgentLine"
 check 'uninstall: login entry, menu entry and font gone' eq "$(test -e "$autostart" && echo autostart)$(test -e "$menu_entry" && echo menu)$(test -e "$home/data/fonts/AgentLine" && echo font)" ''
-check 'uninstall: says to restart sessions' has "$tmp/out.txt" 'Restart any running Claude Code or Codex sessions.'
+check 'uninstall: says to restart sessions' has "$tmp/out.txt" 'Restart any running Claude Code, Codex or Antigravity sessions.'
 
 # Uninstalling again changes nothing.
 snapshot "$home" > "$tmp/before.txt"

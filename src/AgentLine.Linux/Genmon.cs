@@ -90,7 +90,7 @@ public static class Genmon
     public static string Tooltip(List<SessionState> ordered, DateTimeOffset now)
     {
         if (ordered.Count == 0)
-            return "No Claude Code or Codex session is open.";
+            return "No Claude Code, Codex or Antigravity session is open.";
         var lines = new List<string> { ordered[0].AgentName };
         lines.AddRange(Display.DetailLines(ordered[0], now));
         if (ordered.Count > 1)
