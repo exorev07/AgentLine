@@ -55,7 +55,7 @@
 
         # Inno Setup's exit codes: 2 and 5 mean the user cancelled.
         if ($process.ExitCode -eq 0) {
-            Write-Host "AgentLine $($tag.Substring(1)) is installed. Restart any Claude Code or Codex sessions that are open."
+            Write-Host "AgentLine $($tag.Substring(1)) is installed. Restart any Claude Code, Codex or Antigravity sessions that are open."
         }
         elseif ($process.ExitCode -in 2, 5) { Write-Host 'Installation cancelled.' }
         else { throw "The installer stopped with exit code $($process.ExitCode)." }
