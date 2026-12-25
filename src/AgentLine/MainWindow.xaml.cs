@@ -149,9 +149,6 @@ public partial class MainWindow : Window
                 _store.Poll();   // also redraws
             else
                 Render();
-            // A finished session stays green until its window has been in front (DoneSeen).
-            if (_ticks % 2 == 0)
-                DoneSeen.Check(_sessions, Render);
         };
 
         _hoverTimer.Tick += (_, _) => CheckHover();
@@ -230,6 +227,9 @@ public partial class MainWindow : Window
     {
         bool hadSession = _hasSession;
         string key = ShowCurrentSession();
+        // A finished session is green until the user has seen it (DoneSeen): a newly finished
+        // one is looked at at once, the rest every two seconds. Redraws again if that changes.
+        DoneSeen.Check(_sessions, Render);
         UpdateWidth(key);
 
         // Show or hide the box at once when the first session opens or the last one ends.

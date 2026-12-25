@@ -88,7 +88,9 @@ agent's name, logos and (Linux) working colour (`Agents.cs`).
   server's session come first (`Herdr.WindowProcesses`; the server's own command line names none, so
   its session is learned from the client that started it or from herdr's answers, and until then a
   click waits for herdr before bringing up a window). Notifications skip a session whose window is in front (`TerminalWindow.IsInFront`,
-  off the UI thread); for herdr, only while herdr shows the session's tab (`Herdr.IsShowing`), as
+  off the UI thread), and so does a finished turn's green tile (`DoneSeen`, saved in `done-seen.txt` in
+  AgentLine's folder); in Windows Terminal only while it shows the session's tab (by title, as a
+  click selects it), for herdr only while herdr shows the session's tab (`Herdr.IsShowing`), as
   one herdr window holds all its sessions. In Orca the agent's parents end at Orca's terminal host,
   which outlives Orca's window, so `TerminalWindow.OrcaWindow` brings up any Orca window and, off the UI
   thread, `Orca.cs` switches Orca to the terminal whose title is the session's console title (Orca's

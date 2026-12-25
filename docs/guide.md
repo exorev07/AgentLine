@@ -86,8 +86,10 @@ The widget shows only while a Claude Code, Codex or Antigravity session is open.
 
 - **The logo** says which agent it is, in its own colours: Claude Code's mascot, the Codex mark,
   Antigravity's logo. The square tile behind it shows the state. A finished session's green goes
-  once you've looked at it: its window was in front (in herdr, its tab was showing) or you
-  clicked it. Its next turn turns green again when it finishes.
+  once you've looked at it: its window was in front (in Windows Terminal or herdr, its tab was
+  showing) or you clicked it. A turn that finishes while you're looking never turns green, and
+  AgentLine remembers what you've seen when it restarts. Its next turn turns green again when it
+  finishes.
 - **Line 2** shows the project folder, the model and the time. A session that just finished reads `Now`.
 - **+N** counts your other sessions. Sessions that haven't had a prompt yet aren't counted, but
   they're listed when you hover.
@@ -151,8 +153,8 @@ A few of these need explaining:
 - **Show the widget on.** Other screens have a taskbar only when Windows' **Show my taskbar on all
   displays** is on (Settings > Personalization > Taskbar > Taskbar behaviors). While the screen you
   chose is unplugged or has no taskbar, the widget moves to the main one.
-- **Notifications.** They're sent only while the session's window isn't already in front (in herdr, while
-  the session's tab isn't the one showing), and name the agent while sessions of both are open. Clicking one opens the session. Windows holds them back under
+- **Notifications.** They're sent only while the session's window isn't already in front (in Windows
+  Terminal and herdr, while the session's tab isn't the one showing), and name the agent while sessions of both are open. Clicking one opens the session. Windows holds them back under
   Do not disturb, and doesn't keep them in the notification centre: once one fades, the widget is where
   to look.
 - **Remove hooks** takes AgentLine's hooks out without uninstalling. Click twice to confirm.

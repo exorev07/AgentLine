@@ -77,16 +77,17 @@ public static class TerminalWindow
 
     /// <summary>
     /// True if the session's window is the one in front (the user is likely looking at it).
-    /// In Windows Terminal that's the window, whichever of its tabs is showing. In herdr it's
-    /// herdr's window showing the session's tab: one window holds all of herdr's sessions, so
-    /// it asks herdr, which makes this slow for those. Call it off the UI thread.
+    /// In Windows Terminal it must also show the session's tab, found by its title as Focus
+    /// does (UI Automation). In herdr it's herdr's window showing the session's tab: one window
+    /// holds all of herdr's sessions, so it asks herdr. Both make this slow at times: call it
+    /// off the UI thread.
     /// </summary>
     public static bool IsInFront(SessionState session)
     {
         IntPtr front = GetForegroundWindow();
         if (front == IntPtr.Zero)
             return false;
-        IntPtr hwnd = Find(session, out _, out Herdr.Server? herdr, out bool unsure);
+        IntPtr hwnd = Find(session, out string? tabTitle, out Herdr.Server? herdr, out bool unsure);
         // Unsure which herdr window is the session's: asking herdr below tells, so look again then.
         if (!unsure && !SameWindow(front, hwnd))
             return false;
@@ -96,7 +97,36 @@ public static class TerminalWindow
             bool showing = Herdr.IsShowing(herdr, pid, ProcessList()) ?? true;
             return showing && (!unsure || SameWindow(front, Find(session)));
         }
+        // Windows Terminal: whether the session's tab is the one showing. If that can't be told
+        // (no single tab has its title), the window in front counts, as before.
+        if (tabTitle != null)
+            return TabShowing(hwnd, tabTitle) ?? true;
         return true;
+    }
+
+    /// <summary>
+    /// Whether the tab titled <paramref name="title"/> is the one <paramref name="window"/>
+    /// (Windows Terminal) shows: true with a single tab, null if no single tab has that title
+    /// or the window changed meanwhile. Matches titles as SelectTab does.
+    /// </summary>
+    private static bool? TabShowing(IntPtr window, string title)
+    {
+        try
+        {
+            AutomationElementCollection tabs = AutomationElement.FromHandle(window).FindAll(TreeScope.Descendants,
+                new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.TabItem));
+            if (tabs.Count < 2)
+                return true;   // one tab (or none listed): it's the one showing
+            AutomationElement? tab = OnlyMatch(tabs, name => name == title)
+                ?? OnlyMatch(tabs, name => WithoutStatusSign(name) == WithoutStatusSign(title));
+            if (tab != null && tab.TryGetCurrentPattern(SelectionItemPattern.Pattern, out object pattern))
+                return ((SelectionItemPattern)pattern).Current.IsSelected;
+            return null;
+        }
+        catch (Exception ex) when (ex is ElementNotAvailableException or InvalidOperationException or COMException)
+        {
+            return null;
+        }
     }
 
     private static bool SameWindow(IntPtr front, IntPtr hwnd) =>
