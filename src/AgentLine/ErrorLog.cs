@@ -66,21 +66,24 @@ public static class ErrorLog
                 var file = new FileInfo(Path);
 #if AGENTLINE_LINUX
                 // Only the user can read the log (mode 600), like the session state. One from an
-                // older version is closed here too, before it can become error.old.log.
+                // older version is closed here too, before it can become error.old.log. The
+                // IsWindows checks are only for the compiler: these calls don't exist on Windows,
+                // and it can't tell that the Linux build never runs there.
                 const UnixFileMode ownerOnly = UnixFileMode.UserRead | UnixFileMode.UserWrite;
-                if (file.Exists)
+                if (file.Exists && !OperatingSystem.IsWindows())
                     File.SetUnixFileMode(Path, ownerOnly);
 #endif
                 if (file.Exists && file.Length > MaxSize)
                     File.Move(Path, OldPath, overwrite: true);
 #if AGENTLINE_LINUX
                 // Makes the file when there is none, private from the start.
-                new FileStream(Path, new FileStreamOptions
-                {
-                    Mode = FileMode.OpenOrCreate,
-                    Access = FileAccess.Write,
-                    UnixCreateMode = ownerOnly,
-                }).Dispose();
+                if (!OperatingSystem.IsWindows())
+                    new FileStream(Path, new FileStreamOptions
+                    {
+                        Mode = FileMode.OpenOrCreate,
+                        Access = FileAccess.Write,
+                        UnixCreateMode = ownerOnly,
+                    }).Dispose();
 #endif
                 File.AppendAllText(Path, text);
             }
