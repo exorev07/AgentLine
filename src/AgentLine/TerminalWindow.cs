@@ -117,7 +117,43 @@ public static class TerminalWindow
         IntPtr fromConsole = FromConsole(pid, out tabTitle);
         if (fromConsole != IntPtr.Zero)
             return fromConsole;
-        return FromParents(pid, session.Project, processes);
+        IntPtr fromParents = FromParents(pid, session.Project, processes);
+        if (fromParents != IntPtr.Zero)
+            return fromParents;
+        return OrcaWindow(pid, processes);
+    }
+
+    /// <summary>
+    /// Orca's window, for a session in one of Orca's terminals that FromParents can't place.
+    /// Orca runs its terminals under a background process (orca-terminal-host.exe) that keeps
+    /// running when Orca is closed. Once Orca has been reopened, the session's parents lead
+    /// only to the Orca that has gone, and the new Orca window isn't among them. Orca has
+    /// one window, so bring that up. IntPtr.Zero if the session isn't in Orca or Orca's window
+    /// isn't open.
+    /// </summary>
+    private static IntPtr OrcaWindow(int pid, Dictionary<int, (int Parent, string Name)> processes)
+    {
+        bool inOrca = false;
+        for (int depth = 0; depth < MaxDepth && processes.TryGetValue(pid, out var info); depth++)
+        {
+            if (info.Name.Equals("orca-terminal-host.exe", StringComparison.OrdinalIgnoreCase))
+            {
+                inOrca = true;
+                break;
+            }
+            pid = info.Parent;
+        }
+        if (!inOrca)
+            return IntPtr.Zero;
+
+        // The background process has its own Orca.exe processes too, but those have no window.
+        foreach (var (owner, list) in TopLevelWindows())
+        {
+            if (processes.TryGetValue(owner, out var info) &&
+                info.Name.Equals("Orca.exe", StringComparison.OrdinalIgnoreCase))
+                return list[0].Item1;   // the window handle (the list holds handle, title)
+        }
+        return IntPtr.Zero;
     }
 
     /// <summary>

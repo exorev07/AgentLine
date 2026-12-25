@@ -241,6 +241,8 @@ shown as `~`. For questions, use [Discussions](https://github.com/exorev07/Agent
   AgentLine brings up one showing the session's herdr session. If you opened that window after closing the
   one you started the session in, the first click can take a moment longer while AgentLine asks herdr where
   the session is. Two windows of the same herdr session show the same thing: AgentLine brings up either.
+- **Orca:** clicking a session brings up Orca's window, also after Orca was closed and reopened (its
+  terminals keep running meanwhile). It doesn't switch Orca to the session's terminal.
 
 ## Privacy in detail
 
