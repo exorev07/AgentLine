@@ -23,6 +23,7 @@ public static class TerminalWindow
     /// </summary>
     public static bool Focus(SessionState session)
     {
+        DoneSeen.MarkSeen(session);   // brought up: its finished turn is no longer new (green)
         IntPtr hwnd = Find(session, out string? tabTitle, out Herdr.Server? herdr, out bool unsure);
 
         // herdr: switch it to the session's pane, even if its window wasn't found (it may be

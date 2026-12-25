@@ -188,8 +188,9 @@ values only in the repo), then:
 - Minimal look: greys with one lavender accent for AgentLine itself (icons, menu title,
   settings), each agent's logo in its own colours (Claude Code's mascot, the Codex mark,
   Antigravity's logo), and the state on the logo's square tile (`AgentLogo.cs`): plain while
-  working, a faint amber flash for "needs you", a faint green tint for "done", the logo grey
-  while quiet. Keep both tints subtle. Crimson for the settings' "widget hidden" alert. The
+  working, a faint amber flash for "needs you", a faint green tint for "done" until the user
+  has looked at it (`DoneSeen`: window in front or clicked, as herdr does), the logo grey while
+  quiet. Keep both tints subtle. Crimson for the settings' "widget hidden" alert. The
   greys are warm, and neutral while the widget is see-through. No gradients, glow, emoji or
   icon packs (Segoe Fluent Icons, Windows' own icon font, is fine); the agents' own logos are
   the one exception and keep their colours, gradients included. Colours live only in

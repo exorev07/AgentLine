@@ -149,6 +149,9 @@ public partial class MainWindow : Window
                 _store.Poll();   // also redraws
             else
                 Render();
+            // A finished session stays green until its window has been in front (DoneSeen).
+            if (_ticks % 2 == 0)
+                DoneSeen.Check(_sessions, Render);
         };
 
         _hoverTimer.Tick += (_, _) => CheckHover();

@@ -8,7 +8,8 @@ namespace AgentLine;
 
 /// <summary>
 /// A session's agent logo, in the agent's own colours, with its state shown on the tile behind
-/// it: plain while working, a soft amber flash while it needs you, a faint green tint once done.
+/// it: plain while working, a soft amber flash while it needs you, a faint green tint once done
+/// (until the user has looked at it, see DoneSeen).
 /// A quiet session (no news for a long time) shows the logo's shape in grey on a plain tile.
 ///
 /// On the widget the tile is the widget's own tile at its left edge (UseTileWash). In the hover
@@ -84,9 +85,9 @@ public sealed class AgentLogo : Grid
         string? tint = state switch
         {
             DisplayState.NeedsYou => "NeedsYouTileBrush",
-            // Green only for a finished turn: a session opened but never prompted ("Ready") is
-            // idle too, and has nothing done to show.
-            DisplayState.Idle when !session.IsReady => "DoneTileBrush",
+            // Green only for a finished turn the user hasn't looked at yet (DoneSeen). A
+            // session opened but never prompted ("Ready") is idle too, and is never green.
+            DisplayState.Idle when DoneSeen.IsNew(session) => "DoneTileBrush",
             _ => null,
         };
         if (tint != null)

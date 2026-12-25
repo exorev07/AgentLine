@@ -81,11 +81,13 @@ The widget shows only while a Claude Code, Codex or Antigravity session is open.
 |---|---|---|---|
 | Plain | Working | What the agent is doing now, such as `Editing auth.ts` | Since you sent the prompt |
 | Flashes amber | Needs you | `Needs permission`, `Needs your input`, or an API error | How long it has waited |
-| Green | Done | `Done` and what the turn did, such as `Done · Edited invoice.py +2` or `Done · 14 Tool calls`. `Stopped` when you stopped a Codex turn | How long ago it finished |
+| Green until you look at it, then plain | Done | `Done` and what the turn did, such as `Done · Edited invoice.py +2` or `Done · 14 Tool calls`. `Stopped` when you stopped a Codex turn | How long ago it finished |
 | Plain, with the logo grey | Quiet | The last known action | How long since the last update |
 
 - **The logo** says which agent it is, in its own colours: Claude Code's mascot, the Codex mark,
-  Antigravity's logo. The square tile behind it shows the state.
+  Antigravity's logo. The square tile behind it shows the state. A finished session's green goes
+  once you've looked at it: its window was in front (in herdr, its tab was showing) or you
+  clicked it. Its next turn turns green again when it finishes.
 - **Line 2** shows the project folder, the model and the time. A session that just finished reads `Now`.
 - **+N** counts your other sessions. Sessions that haven't had a prompt yet aren't counted, but
   they're listed when you hover.
