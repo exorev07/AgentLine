@@ -1619,6 +1619,10 @@ static class AgentLineHook
             if (error is string) text = (string)error;
             else if (error is Dictionary<string, object>) text = GetString((Dictionary<string, object>)error, "message");
         }
+        // A URL in it is long and says little, and pushes the cause past the cut (seen live, agy
+        // 1.6.4: 'request failed: Post "https://.../v1internal:streamGenerateContent?alt=sse": Bad
+        // Gateway'), so it goes, quoted as there or in brackets: 'request failed: Post: Bad Gateway'.
+        text = Regex.Replace(text, @"\s*(""https?://[^""]*""|\(https?://[^)]*\))", "");
         text = LimitText(text, 200);
         return text.Length > 0 ? "API error: " + text : "API error";
     }

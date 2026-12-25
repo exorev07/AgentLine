@@ -258,7 +258,7 @@ when a `PreToolUse` hook printed nothing or `{}`.
 | `Stop`, `fullyIdle` false or `continuationActive` | unchanged | unchanged (a subagent or continuation still runs) |
 | A subagent's final `Stop`, right after such a `Stop` of the session | `idle` | `Done` (`event` `SubagentStop`) |
 | A subagent's final `Stop` while the session works | unchanged | unchanged (`event` `SubagentDone`: the session's next `Stop` counts as final) |
-| `Stop`, `terminationReason` `ERROR` | `needs_you` | `API error: ` + its `error` text, or `API error` |
+| `Stop`, `terminationReason` `ERROR` | `needs_you` | `API error: ` + its `error` text without URLs, or `API error` (seen live: `request failed: Post: Bad Gateway`) |
 | `Stop`, `MAX_INVOCATIONS` / `MAX_FORCED_INVOCATIONS` | `needs_you` | `Stopped: step limit reached` |
 | `Stop`, `MAX_TOKEN_BUDGET_EXCEEDED` | `needs_you` | `Stopped: token budget reached` |
 | `Stop`, `USER_CANCELED` | `idle` | `Stopped` (documented; not seen live) |

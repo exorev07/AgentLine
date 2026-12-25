@@ -766,6 +766,11 @@ try {
     # Stop reasons.
     Send-Agy 'Stop' (New-AgyStop 'ERROR' $true "RESOURCE_EXHAUSTED: quota exceeded`nretry later")
     Assert-State 'agy: error -> API error' 'needs_you' 'API error: RESOURCE_EXHAUSTED: quota exceeded'
+    # Seen live (agy 1.6.4 behind a proxy that refused): the URL goes, so the cause fits.
+    Send-Agy 'Stop' (New-AgyStop 'ERROR' $true 'generating and executing: request failed: Post "https://example.googleapis.com/v1internal:streamGenerateContent?alt=sse": Bad Gateway')
+    Assert-State 'agy: URL left out of an error' 'needs_you' 'API error: generating and executing: request failed: Post: Bad Gateway'
+    Send-Agy 'Stop' (New-AgyStop 'ERROR' $true 'error sending request for url (https://example.com/v1/responses)')
+    Assert-State 'agy: URL in brackets left out too' 'needs_you' 'API error: error sending request for url'
     Send-Agy 'PreInvocation' @{ invocationNum = 0 }
     Assert-State 'agy: resending after an error starts a turn' 'working' 'Thinking'
     Send-Agy 'Stop' (New-AgyStop 'ERROR')
