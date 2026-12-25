@@ -147,11 +147,11 @@ imports it) and Gemini CLI through `.gemini/settings.json`. Change the guidance 
 
 - Simple, readable code over clever patterns. Explain non-obvious C#, WPF or Win32 choices in
   a comment.
-- A minimal look: greys with one lavender accent for AgentLine itself, each agent's own
-  colour while it works (Claude Code coral, Codex periwinkle), amber for "needs you" and
-  crimson for the settings' "widget hidden" alert. The greys are warm, and neutral while the widget is
-  see-through. No gradients, glow, emoji or icon packs (Segoe Fluent Icons, Windows' own
-  icon font, is fine). Colours live only in `src/AgentLine/Themes/Dark.xaml` and
+- A minimal look: greys with one lavender accent for AgentLine itself, each agent's logo in
+  its own colours, a faint amber or green tint on the logo's tile for "needs you" and "done",
+  and crimson for the settings' "widget hidden" alert. The greys are warm, and neutral while the
+  widget is see-through. No gradients, glow, emoji or icon packs (Segoe Fluent Icons, Windows' own
+  icon font, is fine); the agents' own logos keep their colours, gradients included. Colours live only in `src/AgentLine/Themes/Dark.xaml` and
   `Light.xaml` and are used by key, never as hex in code.
 - In anything users read (UI text, installer, READMEs, logs) it's "the widget".
 

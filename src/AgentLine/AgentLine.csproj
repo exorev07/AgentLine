@@ -26,6 +26,8 @@
     <!-- JetBrains Mono for the time text, built into the exe so it works without the font
          installed. Its licence (SIL OFL 1.1) must ship with it: see Assets\Licenses below. -->
     <Resource Include="Assets\Fonts\JetBrainsMono-Regular.ttf" />
+    <!-- Antigravity's colour logo is a picture (Assets/AntigravityColourLogo.xaml says why). -->
+    <Resource Include="Assets\AntigravityLogo.png" />
     <!-- Tray icons for a dark and a light taskbar (TrayIcon.cs picks one). -->
     <Resource Include="Assets\Icons\TrayDark.ico" />
     <!-- The app icon again, for the settings window's title bar and header. -->

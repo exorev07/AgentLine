@@ -4,9 +4,12 @@
     <Application.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
-                <ResourceDictionary Source="Assets/ClaudeLogo.xaml"/>
-                <ResourceDictionary Source="Assets/OpenAILogo.xaml"/>
+                <!-- The agents' logos (Agents.ColourLogoKey, Agents.LogoShapeKey). ClaudeLogo.xaml and
+                     OpenAILogo.xaml are the Linux app's, which still tints single-colour logos. -->
+                <ResourceDictionary Source="Assets/ClaudeCodeLogo.xaml"/>
+                <ResourceDictionary Source="Assets/CodexLogo.xaml"/>
                 <ResourceDictionary Source="Assets/AntigravityLogo.xaml"/>
+                <ResourceDictionary Source="Assets/AntigravityColourLogo.xaml"/>
                 <ResourceDictionary Source="Themes/Menu.xaml"/>
             </ResourceDictionary.MergedDictionaries>
         </ResourceDictionary>

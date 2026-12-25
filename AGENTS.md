@@ -15,7 +15,7 @@ needs you / idle, the current action, project, model and elapsed time. C# / WPF 
 Claude Code, Codex and the Antigravity CLI are supported; other coding agents (Gemini CLI, ...)
 are planned, each through the hook writing the same state files. Keep the app agent-neutral:
 anything specific to one tool belongs in the hook, not the app. The app knows only each
-agent's name, logo and working colour (`Agents.cs`).
+agent's name, logos and (Linux) working colour (`Agents.cs`).
 
 ## Architecture
 
@@ -156,9 +156,10 @@ values only in the repo), then:
 - **Hook setup:** a target in `HookSetup.cs` (only when the agent is installed), a snippet
   file in `hooks/`, tests in `installer/test-hook-setup.ps1`; the installer's and settings
   window's texts that name the agents (`installer/AgentLine.iss`, `SettingsWindow.xaml.cs`).
-- **App:** `Agents.cs` (name, logo key, working colour key), a single-colour logo geometry in
-  `Assets/` merged in `App.xaml`, a working colour in both `Themes/Dark.xaml` and
-  `Light.xaml` (see Style), and its model ids in `ModelName.cs`.
+- **App:** `Agents.cs` (name, logo keys), the logo in its own colours (a `DrawingImage`, or a
+  96 px PNG when WPF can't draw it, as for Antigravity) and as a single-colour geometry (drawn
+  grey while quiet) in `Assets/`, merged in `App.xaml`, and its model ids in `ModelName.cs`.
+  Linux still tints a single-colour logo: a working colour key in `Agents.cs` and its themes.
 - **Docs:** README's supported agents table and trademark note, docs/guide.md and docs/linux.md, the licence
   credit in the settings' About section, and the agent lists in `.github/ISSUE_TEMPLATE/`.
 
@@ -185,14 +186,17 @@ values only in the repo), then:
 - In anything users read (UI text, installer, READMEs, logs) it's "the widget"; "box" is only
   an internal name in code.
 - Minimal look: greys with one lavender accent for AgentLine itself (icons, menu title,
-  settings), each agent's own colour for "working" (Claude Code coral, Codex periwinkle, Antigravity
-  green; `Agents.WorkingBrushKey`), amber for "needs you" and crimson for the settings' "widget
-  hidden" alert. A new agent's working colour comes from its own product, as no vendor
-  publishes one (Codex's periwinkle is the middle of the Codex app icon's gradient), with a
-  dark and a light shade kept clear of amber, grey, coral and the lavender. The greys are
-  warm, and neutral while the widget is see-through. No gradients, glow, emoji or icon packs
-  (Segoe Fluent Icons, Windows' own icon font, is fine). Colours live only in
-  `src/AgentLine/Themes/Dark.xaml` / `Light.xaml`, used by key, never as hex in code.
+  settings), each agent's logo in its own colours (Claude Code's mascot, the Codex mark,
+  Antigravity's logo), and the state on the logo's square tile (`AgentLogo.cs`): plain while
+  working, a faint amber flash for "needs you", a faint green tint for "done", the logo grey
+  while quiet. Keep both tints subtle. Crimson for the settings' "widget hidden" alert. The
+  greys are warm, and neutral while the widget is see-through. No gradients, glow, emoji or
+  icon packs (Segoe Fluent Icons, Windows' own icon font, is fine); the agents' own logos are
+  the one exception and keep their colours, gradients included. Colours live only in
+  `src/AgentLine/Themes/Dark.xaml` / `Light.xaml`, used by key, never as hex in code; the
+  logos' own colours live in their `Assets/` files. Linux (`src/AgentLine.Linux/Themes`) still
+  tints single-colour logos with a working colour per agent (Claude Code coral, Codex
+  periwinkle, Antigravity green; `Agents.WorkingBrushKey`).
 
 ## Build and test
 

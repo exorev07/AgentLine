@@ -159,7 +159,7 @@ public partial class SettingsWindow : FluentWindow
         _taskbarNote = new Note(AddCard(MonitorIcon, taskbarTitle, taskbarText, _widgetTaskbar,
             "taskbar screen monitor display second multiple all main where"));
         _widgetSize = AddChoice(SizeIcon, "Widget size",
-            "Logo only shows just the agent's logo, in the colour of its state. Hovering still lists every session.",
+            "Logo only shows just the agent's logo, on a tile that shows its state. Hovering still lists every session.",
             new[] { "Full", "Logo only" },
             i => Settings.Current.WidgetSize = (WidgetSize)i, "small compact minimal icon width");
         _widgetSizeNote = new Note(_lastDescription);
@@ -711,9 +711,9 @@ public partial class SettingsWindow : FluentWindow
         Credit(".NET", "The runtime AgentLine is built on (WPF included), installed with it. MIT License, "
             + "by the .NET Foundation and contributors.", "DotNet-LICENSE.txt");
         Credit("Segoe Fluent Icons", "Windows' own icon font, for the icons in the menu and in this window.", null);
-        Credit("Claude logo", "Shown for Claude Code sessions; a trademark of Anthropic. AgentLine is an independent "
-            + "project, not made or endorsed by Anthropic. Shape data from Simple Icons (CC0).", null);
-        Credit("OpenAI logo", "Shown for Codex sessions; a trademark of OpenAI. AgentLine is not made or endorsed "
+        Credit("Claude Code logo", "Shown for Claude Code sessions; a trademark of Anthropic. AgentLine is an independent "
+            + "project, not made or endorsed by Anthropic. Shape data from LobeHub's icon set (MIT).", null);
+        Credit("Codex logo", "Shown for Codex sessions; a trademark of OpenAI. AgentLine is not made or endorsed "
             + "by OpenAI. Shape data from LobeHub's icon set (MIT).", null);
         Credit("Antigravity logo", "Shown for Antigravity sessions; a trademark of Google LLC. AgentLine is not made or "
             + "endorsed by Google. Shape data from LobeHub's icon set (MIT).", null);

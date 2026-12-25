@@ -77,15 +77,15 @@ off, or check right away, under **Settings > About > Check for updates**. You ca
 
 The widget shows only while a Claude Code, Codex or Antigravity session is open.
 
-| Logo | State | Line 1 | Time |
+| Logo tile | State | Line 1 | Time |
 |---|---|---|---|
-| Coral (Claude Code), periwinkle (Codex) or green (Antigravity) | Working | What the agent is doing now, such as `Editing auth.ts` | Since you sent the prompt |
-| Amber, pulsing | Needs you | `Needs permission`, `Needs your input`, or an API error | How long it has waited |
-| Grey | Done | `Done` and what the turn did, such as `Done · Edited invoice.py +2` or `Done · 14 Tool calls`. `Stopped` when you stopped a Codex turn | How long ago it finished |
-| Grey | Quiet | The last known action | How long since the last update |
+| Plain | Working | What the agent is doing now, such as `Editing auth.ts` | Since you sent the prompt |
+| Flashes amber | Needs you | `Needs permission`, `Needs your input`, or an API error | How long it has waited |
+| Green | Done | `Done` and what the turn did, such as `Done · Edited invoice.py +2` or `Done · 14 Tool calls`. `Stopped` when you stopped a Codex turn | How long ago it finished |
+| Plain, with the logo grey | Quiet | The last known action | How long since the last update |
 
-- **The logo** says which agent it is: Claude's for Claude Code, OpenAI's for Codex, Antigravity's
-  for Antigravity.
+- **The logo** says which agent it is, in its own colours: Claude Code's mascot, the Codex mark,
+  Antigravity's logo. The square tile behind it shows the state.
 - **Line 2** shows the project folder, the model and the time. A session that just finished reads `Now`.
 - **+N** counts your other sessions. Sessions that haven't had a prompt yet aren't counted, but
   they're listed when you hover.

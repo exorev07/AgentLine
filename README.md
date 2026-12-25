@@ -44,7 +44,7 @@ for you or done, so you can get on with something else and come back when you're
 | Working | Needs you | Done |
 |:---:|:---:|:---:|
 | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/state-working-dark.png"><img src="docs/images/state-working-light.png" width="230" alt="The widget while an agent is working"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/state-needs-dark.png"><img src="docs/images/state-needs-light.png" width="230" alt="The widget while an agent needs you"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/state-done-dark.png"><img src="docs/images/state-done-light.png" width="230" alt="The widget once an agent is done"></picture> |
-| In the agent's own colour | Amber, pulsing | Grey |
+| Plain tile | Tile flashes amber | Tile turns green |
 
 </div>
 
@@ -228,15 +228,17 @@ On Windows, the licence texts of AgentLine, WPF-UI, JetBrains Mono and .NET ship
 
 ### Trademarks
 
-The Claude logo in the widget (`src/AgentLine/Assets/ClaudeLogo.xaml`) is a trademark of
-Anthropic, the OpenAI logo shown for Codex sessions (`src/AgentLine/Assets/OpenAILogo.xaml`)
-is a trademark of OpenAI, and the Google Antigravity logo shown for Antigravity sessions
-(`src/AgentLine/Assets/AntigravityLogo.xaml`) is a trademark of Google LLC; none is covered by
-this project's licence. The widget draws each as a single-colour shape in the session's state
-colour, only to show which tool a session runs in. The working colours (coral for Claude Code,
-periwinkle for Codex, taken from the Codex app icon, and green for Antigravity, taken from its
-logo) are AgentLine's choice, not official brand colours. The logos' shape data
-comes from [Simple Icons](https://simpleicons.org) (CC0) and
+The Claude Code logo (its mascot) and the Claude logo shown for Claude Code sessions
+(`src/AgentLine/Assets/ClaudeCodeLogo.xaml`, `ClaudeLogo.xaml`) are trademarks of Anthropic,
+the Codex and OpenAI logos shown for Codex sessions (`CodexLogo.xaml`, `OpenAILogo.xaml`) are
+trademarks of OpenAI, and the Google Antigravity logo shown for Antigravity sessions
+(`AntigravityLogo.xaml`, `AntigravityColourLogo.xaml`, `AntigravityLogo.png`) is a trademark of
+Google LLC; none is covered by this project's licence. They are shown only to say which tool a
+session runs in. On Windows the widget draws each logo in its own colours, with the session's
+state on the tile behind it; on Linux it draws a single-colour shape in the state colour. The
+Linux working colours (coral for Claude Code, periwinkle for Codex, taken from the Codex app
+icon, and green for Antigravity, taken from its logo) are AgentLine's choice, not official brand
+colours. The logos' shape data comes from [Simple Icons](https://simpleicons.org) (CC0) and
 [LobeHub Icons](https://github.com/lobehub/lobe-icons) (MIT). AgentLine's own logo (the app and
 tray icons) is the project's own design.
 

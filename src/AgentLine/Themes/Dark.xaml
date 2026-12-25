@@ -16,12 +16,11 @@
     <SolidColorBrush x:Key="PrimaryTextBrush" Color="#e8e6e1"/>    <!-- the action -->
     <SolidColorBrush x:Key="SecondaryTextBrush" Color="#8f8d87"/>  <!-- project, model, time, +N -->
     <SolidColorBrush x:Key="AccentBrush" Color="#b3a4f2"/>         <!-- AgentLine's own accent, lavender: settings, menu title, (i) notes -->
-    <SolidColorBrush x:Key="ClaudeCodeWorkingBrush" Color="#d97757"/>  <!-- logo while working: each agent in its own colour (Agents.cs) -->
-    <SolidColorBrush x:Key="CodexWorkingBrush" Color="#7a9dff"/>   <!-- periwinkle, the middle of Codex's own icon gradient -->
-    <SolidColorBrush x:Key="AntigravityWorkingBrush" Color="#34c27a"/>   <!-- green, the one colour of Antigravity's logo clear of coral, amber and periwinkle -->
-    <SolidColorBrush x:Key="NeedsYouBrush" Color="#e5a54b"/>       <!-- logo and action when it needs you -->
+    <SolidColorBrush x:Key="NeedsYouTileBrush" Color="#30E5A54B"/> <!-- logo's tile while it needs you: a faint amber over the tile, flashing (AgentLogo.cs) -->
+    <SolidColorBrush x:Key="DoneTileBrush" Color="#1C6CC27A"/>     <!-- logo's tile once done: a faint green over the tile -->
+    <SolidColorBrush x:Key="NeedsYouBrush" Color="#e5a54b"/>       <!-- amber: settings warnings and the "logo only" banner -->
     <SolidColorBrush x:Key="AlertBrush" Color="#e04a61"/>          <!-- crimson: settings banner when the widget is hidden -->
-    <SolidColorBrush x:Key="IdleBrush" Color="#6b6a66"/>           <!-- logo when idle, the "|" -->
+    <SolidColorBrush x:Key="IdleBrush" Color="#6b6a66"/>           <!-- logo when quiet, the "|" -->
 
     <!-- The same greys without the warm tint, used while the widget is see-through (Theme.cs):
          next to the taskbar's own tinted material, warm greys read as cream. -->

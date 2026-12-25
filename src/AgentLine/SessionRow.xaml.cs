@@ -3,7 +3,6 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Media;
-using System.Windows.Media.Animation;
 using System.Windows.Shapes;
 
 namespace AgentLine;
@@ -13,17 +12,16 @@ public enum RowLayout
 {
     TwoLines,   // action; project | model and time (the normal box, and every flyout row)
     OneLine,    // action and time (a small taskbar has room for one line only)
-    LogoOnly,   // just the logo in the state colour (no room for text)
+    LogoOnly,   // just the logo on its state's tile (no room for text)
 }
 
 /// <summary>
-/// Draws one session: the logo in the state colour, the action, and "project | model" with
+/// Draws one session: the agent's logo on its state's tile, the action, and "project | model" with
 /// the elapsed time. The box and the flyout rows are both made of this.
 /// </summary>
 public partial class SessionRow : UserControl
 {
 
-    private bool _pulsing;
     private RowLayout _layout = RowLayout.TwoLines;
     private bool _modelMayGo;   // the box: drop the model when the project would be cut too short
     private bool _modelCramped;   // ... and it is now (see FitModel)
@@ -70,15 +68,8 @@ public partial class SessionRow : UserControl
         Session = session;
         DisplayState state = session.GetDisplayState(now);
 
-        // Colours by name from the light or dark palette (Themes/*.xaml). SetResourceReference
-        // is DynamicResource in code: the colour changes by itself when Theme swaps palettes.
-        StateIcon.SetResourceReference(Shape.FillProperty, StateBrushKey(state, session.Agent));
-        StateIcon.SetResourceReference(System.Windows.Shapes.Path.DataProperty, Agents.LogoKey(session.Agent));   // the agent's own logo
-        SetPulse(StateIcon, ref _pulsing, state == DisplayState.NeedsYou);
+        StateIcon.Show(session, state);   // the agent's own logo, the state on its tile
         ActionText.Text = session.ActionWithSummary();   // one line: one file name at most
-        // When it needs you, the action itself ("Needs permission") turns amber too.
-        ActionText.SetResourceReference(TextBlock.ForegroundProperty,
-            state == DisplayState.NeedsYou ? "NeedsYouBrush" : "PrimaryTextBrush");
 
         ProjectText.Text = session.Project;
         // Sessions started before the hook knew about models have none until /model or a restart.
@@ -161,13 +152,15 @@ public partial class SessionRow : UserControl
 
     /// <summary>
     /// Moves the logo out of the row into <paramref name="tile"/>, the box's tile at its left
-    /// edge. The row still colours, swaps and pulses it as before (it's the same element, in a
-    /// new parent). The flyout rows keep the logo beside their text.
+    /// edge, and shows the state on <paramref name="tileWash"/>, a layer over the whole tile.
+    /// The row still swaps and redraws it as before (it's the same element, in a new parent).
+    /// The flyout rows keep the logo beside their text, on its own little square.
     /// </summary>
-    public void MoveLogoInto(Decorator tile)
+    public void MoveLogoInto(Decorator tile, Border tileWash)
     {
         Root.Children.Remove(StateIcon);   // an element can have only one parent
         tile.Child = StateIcon;
+        StateIcon.UseTileWash(tileWash);
         _logoInTile = true;
         SizeLogo();
     }
@@ -349,18 +342,10 @@ public partial class SessionRow : UserControl
         logo.Margin = new Thickness(m.Left, Math.Max(0, top), m.Right, m.Bottom);
     }
 
-    /// <summary>Stops the pulse, e.g. when the box hides.</summary>
-    public void StopPulse() => SetPulse(StateIcon, ref _pulsing, false);
+    /// <summary>Stops the needs-you flash, e.g. when the box hides.</summary>
+    public void StopPulse() => StateIcon.StopFlash();
 
     // ---- Shared with SessionDetails (the hover panel's top block) ----
-
-    /// <summary>The palette key for the logo's colour in this state.</summary>
-    internal static string StateBrushKey(DisplayState state, string agent) => state switch
-    {
-        DisplayState.Working => Agents.WorkingBrushKey(agent),
-        DisplayState.NeedsYou => "NeedsYouBrush",
-        _ => "IdleBrush",
-    };
 
     /// <summary>
     /// The time text. Working: time since the prompt, ticking (as Claude Code's own timer).
@@ -424,32 +409,6 @@ public partial class SessionRow : UserControl
 
         var m = text.Margin;
         text.Margin = new Thickness(m.Left, Baseline(reference) - Baseline(text), m.Right, m.Bottom);
-    }
-
-    /// <summary>
-    /// Fades the logo in and out while a session needs you. Calm, about one beat a second.
-    /// <paramref name="pulsing"/> is the caller's own flag, so a redraw doesn't restart it.
-    /// </summary>
-    internal static void SetPulse(UIElement icon, ref bool pulsing, bool on)
-    {
-        if (on == pulsing)
-            return;   // don't restart the animation on every redraw
-        pulsing = on;
-
-        if (on)
-        {
-            var fade = new DoubleAnimation(1.0, 0.35, TimeSpan.FromSeconds(0.9))
-            {
-                AutoReverse = true,
-                RepeatBehavior = RepeatBehavior.Forever,
-                EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut },
-            };
-            icon.BeginAnimation(OpacityProperty, fade);
-        }
-        else
-        {
-            icon.BeginAnimation(OpacityProperty, null);   // null removes the animation
-        }
     }
 
     // Exact, for a running turn: "45s", "2m 04s", "1h 05m". The second unit is padded to
