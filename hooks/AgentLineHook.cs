@@ -396,10 +396,15 @@ static class AgentLineHook
                     // Stop below) when that came just before this call (the session goes on about
                     // 0.1 s after the subagent's message, which comes before its Stop): then too
                     // it goes on. Not later: a new prompt soon after "Done" is a new turn.
+                    // After a Stop that wasn't final, too, only while the subagent was just heard
+                    // from (its report back comes ~0.5 s before this call, seen live): a subagent
+                    // killed in /agents fires nothing, so the file stays at that Stop, and the
+                    // user's next prompt, a while later, is a new turn (seen live, agy 1.6.4).
                     int invocation = GetInt(evt, "invocationNum", -1);
                     string lastEvent = Carry(old, "event", "");
-                    bool waitedForSubagent = (state == "working" && lastEvent == "Stop")
-                        || (lastEvent == "SubagentStop" && SecondsSince(Carry(old, "updated_at", "")) < 2);
+                    double quietFor = SecondsSince(Carry(old, "updated_at", ""));
+                    bool waitedForSubagent = (state == "working" && lastEvent == "Stop" && quietFor < 10)
+                        || (lastEvent == "SubagentStop" && quietFor < 2);
                     if (old != null && invocation != 0) return;
                     state = "working";
                     action = "Thinking";

@@ -250,7 +250,7 @@ when a `PreToolUse` hook printed nothing or `{}`.
 | Event | `state` | `action` |
 |---|---|---|
 | `SessionStart` | `idle` for a new file, else unchanged | `Ready`. Fires only for a new conversation, with its first prompt. Also deletes the files of other conversations of the same `agy.exe` (see below) |
-| `PreInvocation`, `invocationNum` 0 | `working` | `Thinking`, a new turn. Except right after a `Stop` that wasn't final (a subagent was running): then the same turn goes on |
+| `PreInvocation`, `invocationNum` 0 | `working` | `Thinking`, a new turn. Except right after a `Stop` that wasn't final (a subagent was running) while the subagent was heard from in the last 10 s: then the same turn goes on |
 | `PreInvocation`, later calls | unchanged | unchanged |
 | `PreToolUse` | `working` | `Reading x` (`read_file`), `Editing x` (`edit_file`), `Writing x`, the model's `toolSummary` for `run_command` (else `Running <CommandLine>`), `Agent: <Role>` (`invoke_subagent`), `Using the browser`, else the `toolSummary` or `Using <tool>` |
 | `PreToolUse` `ask_question` | `needs_you` | `Has a question` |
@@ -269,9 +269,9 @@ What differs (all seen live):
 - **No permission event.** `PreToolUse` fires before the prompt and nothing while it waits,
   so an approval wait shows as working (`Running ...`) until it goes quiet. Approving fires
   `PostToolUse` when the tool is done; denying fires nothing.
-- **Esc fires nothing**, at a prompt or while the model thinks (no `Stop`, despite the
-  docs). The file stays `working` until the next prompt's `PreInvocation` 0, as with Claude
-  Code's Esc.
+- **Esc fires nothing**, at a prompt, while the model thinks or while a command runs (no
+  `Stop`, despite the docs), and neither does killing a subagent in `/agents`. The file stays
+  `working` until the next prompt's `PreInvocation` 0, as with Claude Code's Esc.
 - **No session end.** `/exit` fires nothing (the app clears the file once `agy.exe` has
   gone), nor does `/new` (or `/clear`), which starts a new conversation in the same `agy.exe`.
   As one `agy.exe` runs one conversation at a time, a `SessionStart` deletes the other
@@ -291,7 +291,10 @@ What differs (all seen live):
   session's, the session's `Stop` can still say `fullyIdle` false to AgentLine's hook (and
   true to a hook run a moment later; seen live). So a subagent's final `Stop` while the
   session works is recorded (`event` `SubagentDone`), and the session's next `Stop` counts as
-  final unless the session did something else in between.
+  final unless the session did something else in between. A subagent killed in `/agents`
+  leaves the session at its not-final `Stop`; the session's `PreInvocation` 0 counts as the
+  same turn only within 10 s of the file's last update (a report back comes ~0.5 s before
+  it), so the user's next prompt starts a new turn (seen live, agy 1.6.4).
 - **`/model`** fires nothing; the next event's `modelName` has the new model.
 - No `mode` (the payload has no permission mode) and no `prompt_id`.
 

@@ -740,6 +740,21 @@ try {
     Send-Agy 'PreInvocation' @{ invocationNum = 0 }
     Assert-True 'agy: a later prompt after that -> new turn' ((Get-State).turn_tool_calls -eq 0)
     Send-Agy 'Stop' (New-AgyStop)
+    # A subagent killed in /agents fires nothing (seen live): the session's not-final Stop is its
+    # last event. The next prompt, a while later, is a new turn; right after its subagent's
+    # report it is the same turn (tested above).
+    Send-Agy 'PreInvocation' @{ invocationNum = 0 }
+    Send-Agy 'PreToolUse' (New-AgyTool 'invoke_subagent' @{ Role = 'Sleeper' })
+    Send-Agy 'Stop' (New-AgyStop 'NO_TOOL_CALL' $false)
+    Send-Agy 'PreToolUse' (New-AgyTool 'run_command' @{ CommandLine = 'sleep 120'; toolSummary = 'Sleep' }) $child $cid
+    Assert-State 'agy: (subagent running, then killed)' 'working' 'Sleep'
+    $raw = (Get-Content $file -Raw) -replace '"updated_at":"[^"]+"', '"updated_at":"2026-01-01T00:00:00.000Z"'
+    [IO.File]::WriteAllText($file, $raw)
+    Send-Agy 'PreInvocation' @{ invocationNum = 0 }
+    $s = Get-State
+    Assert-True 'agy: next prompt after a killed subagent -> new turn' ($s.state -eq 'working' -and $s.action -eq 'Thinking' -and $s.turn_tool_calls -eq 0 -and $s.turn_started_at -ne '2026-01-01T00:00:00.000Z')
+    Send-Agy 'Stop' (New-AgyStop)
+    Assert-State 'agy: and its Stop ends it' 'idle' 'Done'
     Remove-Item $file
     Send-Agy 'PreToolUse' (New-AgyTool 'read_file' @{ Path = 'x.py' }) $child $cid
     Assert-True 'agy: a subagent never creates the session file' (@(Get-ChildItem $stateDir -Filter 'antigravity-*.json').Count -eq 0)

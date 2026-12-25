@@ -742,6 +742,13 @@ send_agy Stop "$(agy_stop NO_TOOL_CALL)" "$child" "$cid"
 check_state 'agy: subagent done while the session works: no change yet' working Thinking
 send_agy Stop "$(agy_stop NO_TOOL_CALL false)"
 check_state 'agy: then the session Stop counts as final' idle Done
+# A subagent killed in /agents fires nothing: the next prompt, a while later, is a new turn.
+send_agy PreInvocation '"invocationNum":0'
+send_agy PreToolUse '"toolCall":{"name":"invoke_subagent","args":{"Role":"Sleeper"}}'
+send_agy Stop "$(agy_stop NO_TOOL_CALL false)"
+sed -i 's/"updated_at":"[^"]*"/"updated_at":"2026-01-01T00:00:00.000Z"/' "$file"
+send_agy PreInvocation '"invocationNum":0'
+check 'agy: next prompt after a killed subagent -> new turn' is_true 's["state"] == "working" and s["turn_tool_calls"] == 0'
 send_agy Stop "$(agy_stop ERROR true 'quota exceeded')"
 check_state 'agy: error -> API error' needs_you 'API error: quota exceeded'
 send_agy Stop "$(agy_stop MAX_INVOCATIONS)"
