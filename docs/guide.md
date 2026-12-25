@@ -93,7 +93,8 @@ then working, then the most recently finished. Claude Code and Codex sessions ra
 - **Click** the widget, or a session in the panel, to bring that session's window to the front:
   Windows Terminal, the classic console or VS Code. In Windows Terminal it also switches to the
   session's tab, and in [herdr](https://herdr.dev) (the desktop app or herdr in a terminal) to the session's
-  tab and pane (a sub-agent without a pane of its own opens as a peek in the herdr app). After a click in the panel it stays open, so you can go through several sessions.
+  tab and pane (a sub-agent without a pane of its own opens as a peek in the herdr app), and in
+  [Orca](https://github.com/stablyai/orca) to the session's terminal. After a click in the panel it stays open, so you can go through several sessions.
 - **Right-click** the widget or the tray icon for the menu: show or hide the widget, start at login,
   settings, the repository, report a bug, view logs and exit.
 
@@ -242,7 +243,8 @@ shown as `~`. For questions, use [Discussions](https://github.com/exorev07/Agent
   one you started the session in, the first click can take a moment longer while AgentLine asks herdr where
   the session is. Two windows of the same herdr session show the same thing: AgentLine brings up either.
 - **Orca:** clicking a session brings up Orca's window, also after Orca was closed and reopened (its
-  terminals keep running meanwhile). It doesn't switch Orca to the session's terminal.
+  terminals keep running meanwhile), and switches to the session's terminal, found by its title as in
+  Windows Terminal: when two of Orca's terminals share a title, Orca stays on the one it shows.
 
 ## Privacy in detail
 
@@ -257,7 +259,8 @@ shown as `~`. For questions, use [Discussions](https://github.com/exorev07/Agent
   project folder, the model and timestamps. Never your prompts or the agent's replies. To switch to a
   session's Windows Terminal tab, the app reads the terminal's title, the name shown on the tab. For a session
   in herdr, it asks herdr which pane or terminal runs the agent's process (herdr's list of them and their
-  process ids) and tells herdr to show it. Before a notification, it asks herdr which tab is showing.
+  process ids) and tells herdr to show it. Before a notification, it asks herdr which tab is showing. For a
+  session in Orca, it asks Orca for its terminals' titles and tells Orca to show the one with the session's.
 - **Secrets in commands are hidden.** Passwords, tokens and keys that the hook recognises in a command are
   stored and shown as `***`. It can't recognise every one, so take care when sharing your screen.
 - **Nothing about your sessions leaves your computer.** The hook and the app share one folder,

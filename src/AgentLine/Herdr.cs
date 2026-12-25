@@ -480,50 +480,14 @@ public static class Herdr
     /// <summary>
     /// Runs a herdr program with the arguments and returns its JSON answer, or null if it failed
     /// (herdr reports errors with exit code 1), took too long or didn't answer in JSON.
+    /// If AgentLine itself was started from a herdr pane, it inherited that pane's HERDR_* values
+    /// (socket, pane), which would point herdr at that pane's session: they're left out.
     /// </summary>
-    private static JsonDocument? Run(string exe, string[] args)
-    {
-        var start = new ProcessStartInfo(exe)
-        {
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            StandardOutputEncoding = Encoding.UTF8,
-        };
-        // ArgumentList quotes each argument itself; nothing goes through a shell.
-        foreach (string a in args)
-            start.ArgumentList.Add(a);
-        // If AgentLine itself was started from a herdr pane, it inherited that pane's HERDR_*
-        // values (socket, pane), which would point herdr at that pane's session: drop them.
-        foreach (string key in start.Environment.Keys.Where(k => k.StartsWith("HERDR_", StringComparison.OrdinalIgnoreCase)).ToList())
-            start.Environment.Remove(key);
-
-        try
-        {
-            using Process? p = Process.Start(start);
-            if (p == null)
-                return null;
-            // Read both streams while waiting, so a full pipe can't stall herdr.
-            Task<string> output = p.StandardOutput.ReadToEndAsync();
-            Task<string> errors = p.StandardError.ReadToEndAsync();
-            if (!p.WaitForExit(CommandTimeoutMs))
-            {
-                try { p.Kill(); } catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { }
-                return null;
-            }
-            if (p.ExitCode != 0)
-                return null;
-            return JsonDocument.Parse(output.Result);
-        }
-        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or JsonException or InvalidOperationException)
-        {
-            return null;
-        }
-    }
+    private static JsonDocument? Run(string exe, string[] args) =>
+        ExternalTool.RunJson(exe, args, "HERDR_", CommandTimeoutMs);
 
     // The full path of a running process's file.
-    private static string? ImagePath(int pid)
+    internal static string? ImagePath(int pid)
     {
         IntPtr handle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid);
         if (handle == IntPtr.Zero)

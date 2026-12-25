@@ -79,7 +79,12 @@ agent's name, logo and working colour (`Agents.cs`).
   its session is learned from the client that started it or from herdr's answers, and until then a
   click waits for herdr before bringing up a window). Notifications skip a session whose window is in front (`TerminalWindow.IsInFront`,
   off the UI thread); for herdr, only while herdr shows the session's tab (`Herdr.IsShowing`), as
-  one herdr window holds all its sessions.
+  one herdr window holds all its sessions. In Orca the agent's parents end at Orca's terminal host,
+  which outlives Orca's window, so `TerminalWindow.OrcaWindow` brings up any Orca window and, off the UI
+  thread, `Orca.cs` switches Orca to the terminal whose title is the session's console title (Orca's
+  CLI gives no process ids), only when exactly one matches. Other programs' tools run through
+  `ExternalTool.RunJson`, which gives them their own empty input: after borrowing a console, AgentLine's
+  inherited input is a dead handle that Orca's CLI refuses to start with.
   Clicking a flyout entry leaves the flyout open (it's topmost, so
   the window comes up behind it); clicking the widget closes it. The flyout stays open while
   the mouse is over the widget, the flyout or the gap straight between them

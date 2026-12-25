@@ -46,6 +46,15 @@ public static class TerminalWindow
             Task.Run(() => Herdr.FocusPane(herdr, pid, ProcessList()));
         }
 
+        // Orca: switch it to the session's terminal tab as well, found by the console's title
+        // (Orca.cs). That runs Orca's command line twice (~300 ms each), so off the UI thread.
+        if (herdr == null && session.AgentPid is int orcaPid && OrcaCli(orcaPid) is string cli)
+        {
+            ReadConsole(orcaPid, out string title);
+            if (title.Length > 0)
+                Task.Run(() => Orca.ShowTerminal(cli, title));
+        }
+
         return hwnd != IntPtr.Zero && BringUp(hwnd, tabTitle);
     }
 
@@ -131,29 +140,47 @@ public static class TerminalWindow
     /// one window, so bring that up. IntPtr.Zero if the session isn't in Orca or Orca's window
     /// isn't open.
     /// </summary>
-    private static IntPtr OrcaWindow(int pid, Dictionary<int, (int Parent, string Name)> processes)
+    private static IntPtr OrcaWindow(int pid, Dictionary<int, (int Parent, string Name)> processes) =>
+        InOrca(pid, processes) ? OrcaApp(processes, out _) : IntPtr.Zero;
+
+    // True if the process runs in one of Orca's terminals (its parents include Orca's terminal host).
+    private static bool InOrca(int pid, Dictionary<int, (int Parent, string Name)> processes)
     {
-        bool inOrca = false;
         for (int depth = 0; depth < MaxDepth && processes.TryGetValue(pid, out var info); depth++)
         {
             if (info.Name.Equals("orca-terminal-host.exe", StringComparison.OrdinalIgnoreCase))
-            {
-                inOrca = true;
-                break;
-            }
+                return true;
             pid = info.Parent;
         }
-        if (!inOrca)
-            return IntPtr.Zero;
+        return false;
+    }
 
-        // The background process has its own Orca.exe processes too, but those have no window.
+    // Orca's window and its process id, or IntPtr.Zero if Orca isn't open. The background
+    // process has its own Orca.exe processes too, but those have no window.
+    private static IntPtr OrcaApp(Dictionary<int, (int Parent, string Name)> processes, out int appPid)
+    {
         foreach (var (owner, list) in TopLevelWindows())
         {
             if (processes.TryGetValue(owner, out var info) &&
                 info.Name.Equals("Orca.exe", StringComparison.OrdinalIgnoreCase))
+            {
+                appPid = owner;
                 return list[0].Item1;   // the window handle (the list holds handle, title)
+            }
         }
+        appPid = 0;
         return IntPtr.Zero;
+    }
+
+    // Orca's command line tool, from the open Orca app's folder, if the process runs in one of
+    // Orca's terminals; else null. (Orca's terminal host runs from a copy elsewhere, without it.)
+    private static string? OrcaCli(int pid)
+    {
+        Dictionary<int, (int Parent, string Name)> processes = ProcessList();
+        if (!InOrca(pid, processes) || OrcaApp(processes, out int appPid) == IntPtr.Zero)
+            return null;
+        string? appExe = Herdr.ImagePath(appPid);
+        return appExe == null ? null : Orca.CliOf(appExe);
     }
 
     /// <summary>
@@ -204,7 +231,28 @@ public static class TerminalWindow
     private static IntPtr FromConsole(int pid, out string? tabTitle)
     {
         tabTitle = null;
-        string title = "";
+        IntPtr console = ReadConsole(pid, out string title);
+        if (console == IntPtr.Zero)
+            return IntPtr.Zero;
+
+        if (ClassName(console) != "PseudoConsoleWindow")
+            return IsWindowVisible(console) ? console : IntPtr.Zero;
+
+        IntPtr owner = GetAncestor(console, GA_ROOTOWNER);
+        if (owner == console || !IsWindowVisible(owner))
+            return IntPtr.Zero;
+        if (title.Length > 0)
+            tabTitle = title;
+        return owner;
+    }
+
+    /// <summary>
+    /// The process's console window (IntPtr.Zero if it has none) and the console's title
+    /// ("" if none), which the agent or shell sets.
+    /// </summary>
+    private static IntPtr ReadConsole(int pid, out string title)
+    {
+        title = "";
         // A process can see only its own console's window, so borrow the session's console for
         // a moment. The app has no console of its own, so FreeConsole loses nothing.
         // Ctrl+C in that terminal must not reach us while attached: ignore it meanwhile.
@@ -226,18 +274,7 @@ public static class TerminalWindow
         {
             SetConsoleCtrlHandler(IntPtr.Zero, false);
         }
-        if (console == IntPtr.Zero)
-            return IntPtr.Zero;
-
-        if (ClassName(console) != "PseudoConsoleWindow")
-            return IsWindowVisible(console) ? console : IntPtr.Zero;
-
-        IntPtr owner = GetAncestor(console, GA_ROOTOWNER);
-        if (owner == console || !IsWindowVisible(owner))
-            return IntPtr.Zero;
-        if (title.Length > 0)
-            tabTitle = title;
-        return owner;
+        return console;
     }
 
     /// <summary>
@@ -292,7 +329,7 @@ public static class TerminalWindow
 
     // "✳ Fix the tests" -> "Fix the tests": drops a leading word made of signs only (no letter
     // or digit), as Claude Code's spinner. Other titles come back unchanged.
-    private static string WithoutStatusSign(string title)
+    internal static string WithoutStatusSign(string title)
     {
         int space = title.IndexOf(' ');
         return space > 0 && !title[..space].Any(char.IsLetterOrDigit) ? title[(space + 1)..] : title;
