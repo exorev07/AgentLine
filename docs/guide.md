@@ -139,7 +139,8 @@ A few of these need explaining:
   chose is unplugged or has no taskbar, the widget moves to the main one.
 - **Notifications.** They're sent only while the session's window isn't already in front (in herdr, while
   the session's tab isn't the one showing), and name the agent while sessions of both are open. Clicking one opens the session. Windows holds them back under
-  Do not disturb.
+  Do not disturb, and doesn't keep them in the notification centre: once one fades, the widget is where
+  to look.
 - **Remove hooks** takes AgentLine's hooks out without uninstalling. Click twice to confirm.
 
 ## Troubleshooting
