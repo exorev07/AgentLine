@@ -74,7 +74,10 @@ agent's name, logo and working colour (`Agents.cs`).
   the pane holding the agent's process and show it: herdr in a terminal (`herdr.exe` server;
   `pane list` + `pane process-info`, then `agent focus`, else `tab focus`) and herdr-app
   (`herdr-core.exe`; `ls` + `get`, then `herdr-app do agent.focus --terminal`, else
-  `pane.focus`). Notifications skip a session whose window is in front (`TerminalWindow.IsInFront`,
+  `pane.focus`). Of several herdr-in-a-terminal windows, the ones whose command line names the
+  server's session come first (`Herdr.WindowProcesses`; the server's own command line names none, so
+  its session is learned from the client that started it or from herdr's answers, and until then a
+  click waits for herdr before bringing up a window). Notifications skip a session whose window is in front (`TerminalWindow.IsInFront`,
   off the UI thread); for herdr, only while herdr shows the session's tab (`Herdr.IsShowing`), as
   one herdr window holds all its sessions.
   Clicking a flyout entry leaves the flyout open (it's topmost, so

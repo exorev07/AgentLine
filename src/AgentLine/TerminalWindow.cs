@@ -23,15 +23,36 @@ public static class TerminalWindow
     /// </summary>
     public static bool Focus(SessionState session)
     {
-        IntPtr hwnd = Find(session, out string? tabTitle, out Herdr.Server? herdr);
+        IntPtr hwnd = Find(session, out string? tabTitle, out Herdr.Server? herdr, out bool unsure);
 
         // herdr: switch it to the session's pane, even if its window wasn't found (it may be
         // in front already). That runs herdr a few times, so off the UI thread.
         if (herdr != null && session.AgentPid is int pid)
+        {
+            if (unsure)
+            {
+                // Several herdr sessions have windows open and which one shows this session
+                // isn't known yet: switching the pane finds that out from herdr, so bring up the
+                // window after it. Windows still lets us: the click was the last input.
+                Task.Run(() =>
+                {
+                    Herdr.FocusPane(herdr, pid, ProcessList());
+                    IntPtr window = Find(session, out string? title, out _, out _);
+                    if (window != IntPtr.Zero)
+                        BringUp(window, title);
+                });
+                return true;
+            }
             Task.Run(() => Herdr.FocusPane(herdr, pid, ProcessList()));
+        }
 
-        if (hwnd == IntPtr.Zero)
-            return false;
+        return hwnd != IntPtr.Zero && BringUp(hwnd, tabTitle);
+    }
+
+    // Brings a window to the front, restoring it if minimized, and in Windows Terminal switches
+    // to the tab named tabTitle (if given).
+    private static bool BringUp(IntPtr hwnd, string? tabTitle)
+    {
         if (IsIconic(hwnd))
             ShowWindow(hwnd, SW_RESTORE);
         bool focused = SetForegroundWindow(hwnd);
@@ -55,24 +76,34 @@ public static class TerminalWindow
         IntPtr front = GetForegroundWindow();
         if (front == IntPtr.Zero)
             return false;
-        IntPtr hwnd = Find(session, out _, out Herdr.Server? herdr);
-        if (hwnd == IntPtr.Zero || GetAncestor(front, GA_ROOTOWNER) != GetAncestor(hwnd, GA_ROOTOWNER))
+        IntPtr hwnd = Find(session, out _, out Herdr.Server? herdr, out bool unsure);
+        // Unsure which herdr window is the session's: asking herdr below tells, so look again then.
+        if (!unsure && !SameWindow(front, hwnd))
             return false;
-        // If herdr can't tell which tab is showing, count it as in front, as before.
+        // herdr: whether it shows the session's tab. If herdr can't tell, count it as in front, as before.
         if (herdr != null && session.AgentPid is int pid)
-            return Herdr.IsShowing(herdr, pid, ProcessList()) ?? true;
+        {
+            bool showing = Herdr.IsShowing(herdr, pid, ProcessList()) ?? true;
+            return showing && (!unsure || SameWindow(front, Find(session)));
+        }
         return true;
     }
 
+    private static bool SameWindow(IntPtr front, IntPtr hwnd) =>
+        hwnd != IntPtr.Zero && GetAncestor(front, GA_ROOTOWNER) == GetAncestor(hwnd, GA_ROOTOWNER);
+
     /// <summary>The session's window, or IntPtr.Zero if it can't be found.</summary>
-    public static IntPtr Find(SessionState session) => Find(session, out _, out _);
+    public static IntPtr Find(SessionState session) => Find(session, out _, out _, out _);
 
     // tabTitle: the session's console title when the window is Windows Terminal's (its tab
     // shows that title), else null. herdr: the herdr server the session runs under, else null.
-    private static IntPtr Find(SessionState session, out string? tabTitle, out Herdr.Server? herdr)
+    // unsure: herdr windows of several sessions are open and which one is the session's isn't
+    // known yet (Herdr.WindowProcesses).
+    private static IntPtr Find(SessionState session, out string? tabTitle, out Herdr.Server? herdr, out bool unsure)
     {
         tabTitle = null;
         herdr = null;
+        unsure = false;
         if (session.AgentPid is not int pid || session.IsDead())
             return IntPtr.Zero;
 
@@ -81,7 +112,7 @@ public static class TerminalWindow
         Dictionary<int, (int Parent, string Name)> processes = ProcessList();
         herdr = Herdr.ServerOf(pid, processes);
         if (herdr != null)
-            return HerdrWindow(processes, herdr, out tabTitle);
+            return HerdrWindow(processes, herdr, out tabTitle, out unsure);
 
         IntPtr fromConsole = FromConsole(pid, out tabTitle);
         if (fromConsole != IntPtr.Zero)
@@ -92,13 +123,14 @@ public static class TerminalWindow
     /// <summary>
     /// herdr's window. herdr-app: the app's window. herdr in a terminal: the window of the first
     /// herdr client whose console shows in one (Windows Terminal, the classic console) or,
-    /// failing that, whose parents have one (VS Code's terminal). With several herdr windows
-    /// open, it can't tell which one shows the session, so it takes the first.
+    /// failing that, whose parents have one (VS Code's terminal), clients of the session's own
+    /// herdr session first.
     /// </summary>
-    private static IntPtr HerdrWindow(Dictionary<int, (int Parent, string Name)> processes, Herdr.Server server, out string? tabTitle)
+    private static IntPtr HerdrWindow(Dictionary<int, (int Parent, string Name)> processes, Herdr.Server server,
+        out string? tabTitle, out bool unsure)
     {
         tabTitle = null;
-        List<int> owners = Herdr.WindowProcesses(server, processes);
+        List<int> owners = Herdr.WindowProcesses(server, processes, out unsure);
         if (server.Kind == Herdr.Kind.App)
         {
             Dictionary<int, List<(IntPtr Hwnd, string Title)>> windows = TopLevelWindows();

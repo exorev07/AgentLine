@@ -82,31 +82,124 @@ public static class Herdr
     }
 
     /// <summary>
-    /// The processes whose window shows herdr: for herdr in a terminal, the herdr.exe processes
-    /// other than the server (the clients, one per herdr screen open); for herdr-app, the app.
+    /// The processes whose window shows herdr: for herdr in a terminal, the herdr.exe clients
+    /// (one per herdr screen open), those showing the server's session first; for herdr-app,
+    /// the app. <paramref name="unsure"/>: herdr screens of more than one session are open and
+    /// it isn't known yet which session the server runs, so the first may be another session's.
     /// </summary>
-    public static List<int> WindowProcesses(Server server, Dictionary<int, (int Parent, string Name)> processes)
+    public static List<int> WindowProcesses(Server server, Dictionary<int, (int Parent, string Name)> processes,
+        out bool unsure)
     {
-        string name = server.Kind == Kind.Terminal ? TerminalExe : AppExe;
-        List<int> result = processes.Where(p => p.Key != server.Pid && Is(p.Value.Name, name)).Select(p => p.Key).ToList();
+        unsure = false;
+        if (server.Kind == Kind.App)
+            return processes.Where(p => Is(p.Value.Name, AppExe)).Select(p => p.Key).ToList();
 
-        // herdr in a terminal: each herdr session has its own server, started as a child of the
-        // first herdr screen opened for it (seen with herdr 0.9.5). With screens of several
-        // sessions open, that one shows this session: put it first. (Opened after that one was
-        // closed, a screen can't be told apart from the others' screens: then the first found.)
-        if (server.Kind == Kind.Terminal && processes.TryGetValue(server.Pid, out var info)
-            && result.Contains(info.Parent))
+        // Each client's session, from its command line. Other herdr.exe processes (herdr
+        // commands such as AgentLine's own) have no window of their own, so it doesn't matter
+        // what they count as; servers are left out.
+        var clients = new List<(int Pid, string? Session)>();
+        foreach (var p in processes)
+        {
+            if (p.Key == server.Pid || !Is(p.Value.Name, TerminalExe))
+                continue;
+            (bool isServer, string? session) = ClientSession(p.Key) ?? (false, UnknownSession);
+            if (!isServer)
+                clients.Add((p.Key, session));
+        }
+
+        // Which session the server runs. herdr starts each session's server as a child of the
+        // first herdr screen opened for it (seen with herdr 0.9.5): while that one is open its
+        // command line tells, and it's remembered for after it closes. herdr's own answers in
+        // FocusPane and IsShowing are remembered too.
+        if (!KnownSession(server, out string? serverSession)
+            && processes.TryGetValue(server.Pid, out var info)
+            && clients.FirstOrDefault(c => c.Pid == info.Parent) is var (parent, parentSession) && parent != 0)
         {
             // Windows reuses process ids: the parent must have started before the server.
-            DateTime? parentStarted = TerminalWindow.StartTime(info.Parent);
+            DateTime? parentStarted = TerminalWindow.StartTime(parent);
             DateTime? serverStarted = TerminalWindow.StartTime(server.Pid);
             if (parentStarted != null && serverStarted != null && parentStarted <= serverStarted)
             {
-                result.Remove(info.Parent);
-                result.Insert(0, info.Parent);
+                Remember(server, parentSession);
             }
         }
-        return result;
+
+        if (KnownSession(server, out serverSession))
+            return clients.OrderByDescending(c => SameSession(c.Session, serverSession)).Select(c => c.Pid).ToList();
+        unsure = clients.Select(c => c.Session?.ToLowerInvariant()).Distinct().Count() > 1;
+        return clients.Select(c => c.Pid).ToList();
+    }
+
+    public static List<int> WindowProcesses(Server server, Dictionary<int, (int Parent, string Name)> processes) =>
+        WindowProcesses(server, processes, out _);
+
+    // ---- which session each herdr server runs ----
+
+    // Server process id -> (its start time, against reused ids; its session, null = default).
+    private static readonly Dictionary<int, (DateTime Started, string? Session)> ServerSessions = new();
+
+    private static void Remember(Server server, string? session)
+    {
+        if (server.Kind != Kind.Terminal || TerminalWindow.StartTime(server.Pid) is not DateTime started)
+            return;
+        lock (ServerSessions)
+        {
+            // Forget servers that have gone (their ids may come back as other processes).
+            foreach (int pid in ServerSessions.Keys.Where(pid => TerminalWindow.StartTime(pid) != ServerSessions[pid].Started).ToList())
+                ServerSessions.Remove(pid);
+            ServerSessions[server.Pid] = (started, session);
+        }
+    }
+
+    private static bool KnownSession(Server server, out string? session)
+    {
+        session = null;
+        lock (ServerSessions)
+        {
+            if (!ServerSessions.TryGetValue(server.Pid, out var known)
+                || TerminalWindow.StartTime(server.Pid) != known.Started)
+                return false;
+            session = known.Session;
+            return true;
+        }
+    }
+
+    // A client whose session isn't known (its command line couldn't be read, or it shows
+    // another computer's herdr): no herdr session name can contain this.
+    private const string UnknownSession = "\0";
+
+    // Sessions are folders on Windows, so names compare without case.
+    private static bool SameSession(string? a, string? b) =>
+        a == null ? b == null : b != null && a.Equals(b, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// What a herdr.exe process runs, from its command line: a server, or a client (herdr's screen,
+    /// or a herdr command) of the session it names: `--session X`, `session attach X`, else the
+    /// default session (null). Null if its command line can't be read. (The server's own command
+    /// line names no session: herdr passes that on otherwise.)
+    /// </summary>
+    private static (bool IsServer, string? Session)? ClientSession(int pid)
+    {
+        if (CommandLine(pid) is not string line)
+            return null;
+        string[] args = SplitArgs(line);
+        string? session = null;
+        for (int i = 1; i < args.Length; i++)
+        {
+            if (args[i] == "--session" && i + 1 < args.Length)
+                session = args[++i];
+            else if (args[i].StartsWith("--session="))
+                session = args[i]["--session=".Length..];
+            else if (args[i] is "--remote" or "--machine")
+                return (false, UnknownSession);
+            else if (args[i] == "session" && i + 2 < args.Length && args[i + 1] == "attach")
+                return (false, args[i + 2] == "default" ? null : args[i + 2]);
+            else if (args[i] == "server" && i == args.Length - 1)
+                return (true, null);
+            else if (!args[i].StartsWith('-'))
+                break;   // a command (pane list, tab focus...): the options come before it
+        }
+        return (false, session == "default" ? null : session);
     }
 
     /// <summary>
@@ -160,6 +253,7 @@ public static class Herdr
         {
             if (FindPane(server, session, agentPid) is not var (_, tab))
                 continue;
+            Remember(server, session);
             if (tab == null)
                 return null;
             using JsonDocument? doc = Run(server.ExePath, WithSession(session, "tab", "list"));
@@ -182,6 +276,7 @@ public static class Herdr
         {
             if (FindPane(server, session, agentPid) is not var (pane, tab))
                 continue;
+            Remember(server, session);
             // agent focus switches workspace, tab and pane at once, but only to a pane where
             // herdr recognised the agent; tab focus is the fallback (the right tab, though in a
             // split tab not necessarily the right pane).
@@ -445,7 +540,74 @@ public static class Herdr
         }
     }
 
+    /// <summary>
+    /// A running process's command line, as Task Manager shows it, or null. Asks Windows
+    /// directly (NtQueryInformationProcess), which is quick, unlike WMI: this runs on the UI thread.
+    /// </summary>
+    private static string? CommandLine(int pid)
+    {
+        IntPtr handle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid);
+        if (handle == IntPtr.Zero)
+            return null;
+        try
+        {
+            // The first call gives the size needed. The answer is a UNICODE_STRING (length in
+            // bytes, then a pointer to the text) with the text right after it in the same buffer.
+            NtQueryInformationProcess(handle, ProcessCommandLineInformation, IntPtr.Zero, 0, out int size);
+            if (size <= 0 || size > 1 << 20)
+                return null;
+            IntPtr buffer = Marshal.AllocHGlobal(size);
+            try
+            {
+                if (NtQueryInformationProcess(handle, ProcessCommandLineInformation, buffer, size, out _) != 0)
+                    return null;
+                int length = Marshal.ReadInt16(buffer) & 0xFFFF;
+                IntPtr text = Marshal.ReadIntPtr(buffer, IntPtr.Size);
+                return text == IntPtr.Zero ? "" : Marshal.PtrToStringUni(text, length / 2);
+            }
+            finally
+            {
+                Marshal.FreeHGlobal(buffer);
+            }
+        }
+        finally
+        {
+            CloseHandle(handle);
+        }
+    }
+
+    // A command line split into its arguments the way programs do it (quotes and all).
+    private static string[] SplitArgs(string line)
+    {
+        if (line.Length == 0)
+            return [];
+        IntPtr argv = CommandLineToArgvW(line, out int count);
+        if (argv == IntPtr.Zero)
+            return [];
+        try
+        {
+            var args = new string[count];
+            for (int i = 0; i < count; i++)
+                args[i] = Marshal.PtrToStringUni(Marshal.ReadIntPtr(argv, i * IntPtr.Size)) ?? "";
+            return args;
+        }
+        finally
+        {
+            LocalFree(argv);
+        }
+    }
+
     private const uint PROCESS_QUERY_LIMITED_INFORMATION = 0x1000;
+    private const int ProcessCommandLineInformation = 60;
+
+    [DllImport("ntdll.dll")]
+    private static extern int NtQueryInformationProcess(IntPtr process, int infoClass, IntPtr info, int size, out int returnSize);
+
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+    private static extern IntPtr CommandLineToArgvW(string commandLine, out int count);
+
+    [DllImport("kernel32.dll")]
+    private static extern IntPtr LocalFree(IntPtr memory);
 
     [DllImport("kernel32.dll")]
     private static extern IntPtr OpenProcess(uint access, bool inheritHandle, int processId);
