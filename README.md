@@ -60,7 +60,7 @@ for you or done, so you can get on with something else and come back when you're
   [More on privacy](#privacy)
 
 <p align="center">
-  <img src="docs/images/flyout-dark.png" width="379" alt="The widget and its hover panel: a Claude Code session that needs permission, in full, then a Codex session editing a file and a finished Claude Code session">
+  <img src="docs/images/flyout-dark.png" width="379" alt="The widget and its hover panel: a Claude Code session that needs permission, in full, then a Codex session editing a file and a finished Antigravity session">
   <br>
   <sub>Hovering the widget lists every session.</sub>
 </p>
