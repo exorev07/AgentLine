@@ -27,8 +27,8 @@ agent's name, logos and (Linux) working colour (`Agents.cs`).
   adds the entries to `~/.claude/settings.json` and, when installed, Codex's
   `~/.codex/hooks.json` and Antigravity's `~/.gemini/config/hooks.json` (its own group,
   `agentline`). It recognises its own entries by their command, so
-  never change any agent's hook command: existing installs would be left with two entries
-  until they reinstall (and Codex would ask to trust them again, see below).
+  never change any agent's hook command: Codex would ask to trust it again (see below),
+  and existing installs keep the old command until they reinstall.
 - **Hooks used, Claude Code:** SessionStart, UserPromptSubmit, PreToolUse, PermissionRequest,
   Notification, Stop, StopFailure, Interrupt, PostModelSwitch, SessionEnd. Interrupt (Esc or a
   denied permission prompt) needs Claude Code 2.1.335+; no hook fires on approving a prompt or

@@ -1,5 +1,5 @@
 name: Support another agent
-description: Ask for AgentLine to show another coding agent, such as Gemini CLI or Antigravity.
+description: Ask for AgentLine to show another coding agent, such as Gemini CLI.
 labels: ["agent request"]
 body:
   - type: markdown

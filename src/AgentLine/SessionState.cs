@@ -128,7 +128,7 @@ public sealed class SessionState
     public bool IsReady => State == "idle" && Action == "Ready";
 
     /// <summary>
-    /// The action as shown. A finished turn ("Done", or Codex's "Stopped") also says what it
+    /// The action as shown. A finished turn ("Done", or "Stopped" when the user ended it) also says what it
     /// did, from what the hook already records for the turn: "Done · Edited invoice.py +2"
     /// with up to <paramref name="names"/> file names, else "Done · 14 Tool calls". Nothing
     /// else is read for it (no transcripts). Other actions are shown as they are.

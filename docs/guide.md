@@ -81,7 +81,7 @@ The widget shows only while a Claude Code, Codex or Antigravity session is open.
 |---|---|---|---|
 | Plain | Working | What the agent is doing now, such as `Editing auth.ts` | Since you sent the prompt |
 | Flashes amber | Needs you | `Needs permission`, `Needs your input`, or an API error | How long it has waited |
-| Green until you look at it, then plain | Done | `Done` and what the turn did, such as `Done · Edited invoice.py +2` or `Done · 14 Tool calls`. `Stopped` when you stopped a Codex turn | How long ago it finished |
+| Green until you look at it, then plain | Done | `Done` and what the turn did, such as `Done · Edited invoice.py +2` or `Done · 14 Tool calls`. `Stopped` when you ended the turn with Esc or by denying a prompt (Codex, and Claude Code 2.1.335 or later) | How long ago it finished |
 | Plain, with the logo grey | Quiet | The last known action | How long since the last update |
 
 - **The logo** says which agent it is, in its own colours: Claude Code's mascot, the Codex mark,
@@ -154,7 +154,7 @@ A few of these need explaining:
   displays** is on (Settings > Personalization > Taskbar > Taskbar behaviors). While the screen you
   chose is unplugged or has no taskbar, the widget moves to the main one.
 - **Notifications.** They're sent only while the session's window isn't already in front (in Windows
-  Terminal and herdr, while the session's tab isn't the one showing), and name the agent while sessions of both are open. Clicking one opens the session. Windows holds them back under
+  Terminal and herdr, while the session's tab isn't the one showing), and name the agent while sessions of more than one agent are open. Clicking one opens the session. Windows holds them back under
   Do not disturb, and doesn't keep them in the notification centre: once one fades, the widget is where
   to look.
 - **Remove hooks** takes AgentLine's hooks out without uninstalling. Click twice to confirm.
@@ -310,7 +310,8 @@ shown as `~`. For questions, use [Discussions](https://github.com/exorev07/Agent
   `%LOCALAPPDATA%\AgentLine\state\`, and a session's file is deleted when the session ends.
 - **Your settings are edited carefully.** In `~/.claude/settings.json`, `~/.codex/hooks.json` and
   `~/.gemini/config/hooks.json` AgentLine
-  only adds or removes its own hooks, backs the file up first, and leaves it untouched if it can't parse it.
+  only adds, updates or removes its own hooks, leaving every entry where it is and the file's line endings
+  as they were. It backs the file up first, and leaves it untouched if it can't parse it.
 
 ## How it works
 
@@ -321,7 +322,7 @@ shown as `~`. For questions, use [Discussions](https://github.com/exorev07/Agent
 3. **The app** watches that folder and redraws the widget. If an agent has gone without saying so (its
    terminal was closed, or it crashed), its session is removed within seconds.
 
-The app itself knows little about the agents: only their name, logo and colour. Everything specific to one
+The app itself knows little about the agents: only their name and logo (and on Linux, a colour). Everything specific to one
 agent is in the hook, so supporting another tool mostly means teaching the hook that tool's events.
 
 **On the taskbar.** Windows 11 has no supported way to add things to the taskbar. So, like

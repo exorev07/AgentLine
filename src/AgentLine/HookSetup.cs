@@ -41,7 +41,7 @@ public static class HookSetup
     // The events the hook program handles for Claude Code (hooks/README.md). Claude Code may
     // run hook commands through Git Bash on Windows, so forward slashes and a quoted path:
     // that form works in bash and cmd alike. Never change this command: existing installs
-    // would then hold two entries until reinstalled.
+    // keep the old one until reinstalled.
     private static Target ClaudeCode => new(
         "Claude Code",
         ["SessionStart", "UserPromptSubmit", "PreToolUse", "PermissionRequest", "Notification",

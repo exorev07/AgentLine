@@ -166,6 +166,8 @@ about new versions, choose **Watch > Custom > Releases** on the
   `agentline panel-widget add` worked.
 - **Codex sessions don't appear.** Run `/hooks` in Codex and trust AgentLine's. If you installed Codex
   after AgentLine, run `agentline --install-hooks`.
+- **Antigravity sessions don't appear.** Restart `agy`: it reads its hooks when it starts. If you installed
+  Antigravity after AgentLine, run `agentline --install-hooks`. A new session shows up with its first prompt.
 - **The app stopped starting after a .NET change.** It runs on the .NET 10 SDK it was built with. If you
   moved or removed that, install the SDK again and rerun `./install.sh`.
 
@@ -180,6 +182,8 @@ are the same as on Windows.
 - A panel widget for desktops other than XFCE
 - Opening a session's window on Wayland, and switching to its terminal tab (tmux, kitty, WezTerm)
 - The see-through widget background
+- The agents' logos in their own colours, and the green tile for a finished turn until you've seen it
+- Switching to the session's pane in herdr or its terminal in Orca on a click
 - Exporting, importing and resetting the settings
 
 Want to help with one of these? See [Contributing](../CONTRIBUTING.md) and the

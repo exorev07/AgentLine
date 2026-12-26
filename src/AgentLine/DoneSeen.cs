@@ -32,7 +32,7 @@ internal static class DoneSeen
     // one key per session.
     private static string Key(SessionState s) => $"{s.SessionId}|{s.TurnStartedAt?.UtcTicks}";
 
-    // A finished turn ("Done", Codex's "Stopped"); not a session opened but never prompted.
+    // A finished turn ("Done", or "Stopped" when the user ended it); not a session opened but never prompted.
     private static bool Finished(SessionState s) => s.State == "idle" && !s.IsReady;
 
     /// <summary>

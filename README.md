@@ -44,7 +44,7 @@ for you or done, so you can get on with something else and come back when you're
 | Working | Needs you | Done |
 |:---:|:---:|:---:|
 | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/state-working-dark.png"><img src="docs/images/state-working-light.png" width="240" alt="The widget while an agent is working"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/state-needs-dark.png"><img src="docs/images/state-needs-light.png" width="240" alt="The widget while an agent needs you"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/state-done-dark.png"><img src="docs/images/state-done-light.png" width="240" alt="The widget once an agent is done"></picture> |
-| Plain tile | Tile flashes amber | Tile turns green |
+| Plain tile | Tile flashes amber | Tile turns green until you look |
 
 </div>
 
@@ -52,7 +52,8 @@ for you or done, so you can get on with something else and come back when you're
   how long.
 - **Every session in one place:** the widget shows the session that most needs you. Hover it to
   see the rest.
-- **One click to get back:** click a session to bring its terminal or VS Code window to the front.
+- **One click to get back:** click a session to bring its terminal or VS Code window to the front,
+  on the session's own tab in Windows Terminal, herdr or Orca.
 - **Notifications:** hear about it when a session needs you and, if you like, when one finishes.
 - **At home on the taskbar:** it follows your light or dark theme, and can shrink to just a logo.
 - **Private:** no account and no usage data. It never reads your conversations or login tokens.
@@ -207,7 +208,7 @@ line: Free code signing provided by [SignPath.io](https://about.signpath.io), ce
 ## Licence and credits
 
 AgentLine is released under the [MIT License](LICENSE). It's an independent project, not made or
-endorsed by Anthropic or OpenAI.
+endorsed by Anthropic, OpenAI or Google.
 
 <details>
 <summary>Open-source components and trademarks</summary>

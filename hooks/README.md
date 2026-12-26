@@ -41,8 +41,9 @@ trusting then. The order of the events in the file doesn't matter. Setup also ke
 file's own line endings.
 
 For manual setup, build with `build.ps1`, copy `bin\agentline-hook.exe` anywhere, and
-merge `settings-snippet.json` into `~/.claude/settings.json` and `codex-hooks-snippet.json`
-into `~/.codex/hooks.json`, with the real path. Codex runs hook commands with PowerShell on
+merge `settings-snippet.json` into `~/.claude/settings.json`, `codex-hooks-snippet.json`
+into `~/.codex/hooks.json` and `antigravity-hooks-snippet.json` into
+`~/.gemini/config/hooks.json` (as a group of its own), with the real path. Codex runs hook commands with PowerShell on
 Windows, hence the `& '...'` form there. Antigravity runs them with `cmd.exe`, hence
 `call "..."`: a command starting with a quote can lose its quotes in `cmd.exe` when the path
 holds `(`, `)` or `&`. Antigravity has no trust step; it reads the file when a session starts.
@@ -63,12 +64,14 @@ while ($true) { Clear-Host; Get-Content "$env:LOCALAPPDATA\AgentLine\state\*.jso
 
 One file per session: `%LOCALAPPDATA%\AgentLine\state\<session_id>.json` for Claude Code,
 `codex-<session_id>.json` for Codex and `antigravity-<conversationId>.json` for Antigravity
-(so two agents' ids can never collide). The only other
-file the hook writes there is a short-lived `clear-<pid>.model` around `/clear` (see
-[Where the model comes from](#where-the-model-comes-from)).
-It's created when the session starts (or on the first prompt, for sessions started
-before the hooks were installed), replaced as a whole on every event (never
-half-written), and deleted when the session ends.
+(so two agents' ids can never collide). The other files the hook writes there are a
+short-lived `clear-<pid>.model` around `/clear` (see
+[Where the model comes from](#where-the-model-comes-from)), `<name>.json.<pid>.tmp` for a
+moment during each write, and on Linux `hook.lock`; the app reads only `*.json`.
+A session's file is created when the session starts (or on its first event, for sessions
+started before the hooks were installed), replaced as a whole on every event (never
+half-written), and deleted when the session ends (Antigravity has no session end: the app
+deletes the file once the agent's process is gone).
 
 ```json
 {
@@ -96,7 +99,7 @@ half-written), and deleted when the session ends.
 | Field | Meaning |
 |---|---|
 | `version` | Format version. Bumped if fields change meaning. |
-| `agent` | Which agent: `claude-code` or `codex`. Files from before 1.2.0 lack it; the app reads those as Claude Code's. |
+| `agent` | Which agent: `claude-code`, `codex` or `antigravity`. Files from before 1.2.0 lack it; the app reads those as Claude Code's. |
 | `state` | `working`, `needs_you` or `idle`. |
 | `action` | Display text, one line, at most 120 characters. The widget cuts it to fit; the hover panel shows up to two lines. |
 | `project` | Folder name of the project (not the full path). |
@@ -113,7 +116,7 @@ half-written), and deleted when the session ends.
 | `agent_start_ticks`, `agent_boot_id` | Linux only: that process's start in clock ticks after boot (field 22 of `/proc/<pid>/stat`) and the boot's id (`/proc/sys/kernel/random/boot_id`). On Linux `agent_started_at` is worked out from the boot time, which moves when the clock is stepped, so the app compares these instead when a file has them. |
 | `mode` | The permission mode as display text (`Accept edits`, `Plan mode`, `Bypass permissions`, `Don't ask`, `Auto mode`; a new mode by its own name), `""` for the default mode or when not known. From `permission_mode`, which most events carry; an event without it keeps the last value. |
 | `turn_tool_calls` | Tool calls this turn: +1 on every `PreToolUse`, 0 on a new turn, kept by a mid-turn message and after the turn ends. |
-| `turn_files` | The distinct files edited this turn (`Edit`, `MultiEdit`, `Write`, `NotebookEdit`; Codex's `apply_patch`, every file it names, relative paths made full from `cwd`; paths compared ignoring case and slash style), at most 200, each at most its last 500 characters. Reset like `turn_tool_calls`. The app shows the count, and the file names (not the folders) after `Done` / `Stopped`. |
+| `turn_files` | The distinct files edited this turn (`Edit`, `MultiEdit`, `Write`, `NotebookEdit`; Codex's `apply_patch`, every file it names, relative paths made full from `cwd`; Antigravity's `edit_file`, `replace_file_content`, `multi_replace_file_content`, `write_file`, `write_to_file`, by their `Path`; paths compared ignoring case and slash style), at most 200, each at most its last 500 characters. Reset like `turn_tool_calls`. The app shows the count, and the file names (not the folders) after `Done` / `Stopped`. |
 
 `mode`, `turn_tool_calls` and `turn_files` were added in AgentLine 1.1.0, `agent` and the
 `agent_pid` names in 1.2.0 (format version still 1); files from older hooks lack them, and
@@ -216,10 +219,6 @@ What differs from Claude Code:
   together with the first prompt (0.8-1.5 s before `UserPromptSubmit`, seen in every live
   session), not when the terminal opens. So a freshly opened Codex shows nothing in the widget
   until you send it something; `Ready` is only ever seen for that moment.
-- **Esc and denials are seen.** Codex fires `Interrupt` for both, so the session goes grey
-  (`Stopped`) at once instead of staying in its working colour or amber until it goes quiet.
-  `Stopped`, not `Done`, so the app sends no "is done" notification for a turn you ended
-  yourself.
 - **Approval ends the wait only when the tool finishes.** Codex fires nothing on approval;
   `PostToolUse` comes once the approved tool is done (Claude Code: the next tool call).
 - **Model events never clear a wait.** `PostModelRequest` can arrive just before a
@@ -258,7 +257,7 @@ when a `PreToolUse` hook printed nothing or `{}`.
 | `SessionStart` | `idle` for a new file, else unchanged | `Ready`. Fires only for a new conversation, with its first prompt. Also deletes the files of other conversations of the same `agy.exe` (see below) |
 | `PreInvocation`, `invocationNum` 0 | `working` | `Thinking`, a new turn. Except right after a `Stop` that wasn't final (a subagent was running) while the subagent was heard from in the last 10 s: then the same turn goes on |
 | `PreInvocation`, later calls | unchanged | unchanged |
-| `PreToolUse` | `working` | `Reading x` (`read_file`), `Editing x` (`edit_file`), `Writing x`, the model's `toolSummary` for `run_command` (else `Running <CommandLine>`), `Agent: <Role>` (`invoke_subagent`), `Using the browser`, else the `toolSummary` or `Using <tool>` |
+| `PreToolUse` | `working` | `Reading x` (`read_file`, `view_file`), `Editing x` (`edit_file`, `replace_file_content`, `multi_replace_file_content`), `Writing x` (`write_file`, `write_to_file`), the model's `toolSummary` for `run_command` (else `Running <CommandLine>`), `Agent: <Role>` (`invoke_subagent`), `Agent reporting back` (`send_message`), `Using the browser` (`browser_*`), else the `toolSummary` or `Using <tool>` |
 | `PreToolUse` `ask_question` | `needs_you` | `Has a question` |
 | `PostToolUse` | `working`, only after `Has a question` (answered); otherwise unchanged | `Thinking` |
 | `Stop`, `fullyIdle` false or `continuationActive` | unchanged | unchanged (a subagent or continuation still runs) |
@@ -286,7 +285,8 @@ What differs (all seen live):
   creates the file.
 - **Subagents** are conversations of their own whose `rootConversationId` names the
   session's. Their `PreToolUse`/`PostToolUse` go to the session's file (never creating it),
-  without changing its model or last `event`; their other events are ignored. While one runs,
+  without changing its model or last `event`; their other events are ignored, except a
+subagent's final `Stop` (below). While one runs,
   the session's `Stop` has `fullyIdle` false; once it reports back (`send_message`), the
   session calls the model again from `invocationNum` 0 for the same prompt. Its last `Stop`
   can also come with `fullyIdle` false while the subagent finishes, and then the subagent's
@@ -306,7 +306,8 @@ What differs (all seen live):
 
 ### Where the model comes from
 
-No hook carries the model except two: `SessionStart` has `model` (Claude Code can
+This is about Claude Code: Codex sends the model with every event, and Antigravity with every
+event of the session (`modelName`). In Claude Code no hook carries the model except two: `SessionStart` has `model` (Claude Code can
 leave it out, for example after `/clear`, which is handled below), and `PostModelSwitch` (Claude Code
 2.1.251 or later) has `to_model` after `/model`, an automatic fallback, opusplan
 switching, or a resume. Every other event keeps the last value. The hook never
@@ -364,8 +365,9 @@ from the first prompt, as Claude Code's own timer does. After Esc the file still
   permission prompt, so a denied call still counts. Files changed
   by a shell command (`sed`, a script, a build) aren't in `turn_files`: only the editing tools'
   own file paths are. Hooks carry no token or cost figures, so the panel has none.
-- **After you approve a permission prompt**, the state stays `needs_you` while that tool
-  runs, until the next tool call or `Stop`. No hook fires on approval (checked against the
+- **After you approve a permission prompt** in Claude Code, the state stays `needs_you` while
+  that tool runs, until the next tool call or `Stop` (Codex: until the tool finishes;
+  Antigravity has no permission event). No hook fires on approval (checked against the
   hooks docs for Claude Code 2.1.358). `PostToolUse` would only help after the tool has
   finished, so it isn't used. Watching for new child processes of `agent_pid` was considered
   and dropped: hook commands, the status line, the search server and MCP servers start
@@ -380,8 +382,9 @@ sessions' files, the app never changes state files.
 
 Its Windows notifications rely on two things here: a wait starts when `state` becomes
 `needs_you` or `needs_you_since` changes, and a turn has finished when the state goes from
-`working`/`needs_you` to `idle` with the action `Done` (only `Stop` writes that; Codex's
-`Interrupt` writes `Stopped`, which sends nothing). While sessions from more than one agent
+`working`/`needs_you` to `idle` with the action `Done` (only a `Stop` writes that, a
+subagent's final `Stop` in Antigravity included; `Interrupt` in Claude Code and Codex, and
+Antigravity's `USER_CANCELED`, write `Stopped`, which sends nothing). While sessions from more than one agent
 are open, a notification starts with the agent's name.
 
 ## Privacy
