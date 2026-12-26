@@ -108,17 +108,71 @@ try {
     Assert-True 'file not rewritten' ((Get-Content -LiteralPath $file -Raw) -eq $later)
     $changed = $later.Replace('"timeout":  10', '"timeout":  9').Replace('"timeout": 10', '"timeout": 9')
     [IO.File]::WriteAllText($file, $changed)
-    Assert-True 'an entry that differs is put right' ((Invoke-Setup install) -eq 0 -and $changed -ne $later -and
-        (Get-Content -LiteralPath $file -Raw | ConvertFrom-Json).hooks.Stop[1].hooks[0].timeout -eq 10)
+    $code = Invoke-Setup install
+    $j = Get-Content -LiteralPath $file -Raw | ConvertFrom-Json
+    Assert-True 'an entry that differs is put right where it stands' ($code -eq 0 -and $changed -ne $later -and
+        $j.hooks.Stop[0].hooks[0].timeout -eq 10 -and $j.hooks.Stop[1].hooks[0].command -eq 'later.exe' -and @($j.hooks.Stop).Count -eq 2)
+    Get-Backups | Select-Object -Skip 1 | Remove-Item
+
+    Write-Host 'Places kept (Codex trusts a hook by its event and place in the list)'
+    $placed = @'
+{
+  "hooks": {
+    "Stop": [
+      { "hooks": [ { "type": "command", "command": "first.exe" } ] },
+      { "hooks": [ { "type": "command", "command": "C:/old/agentline-hook.exe", "timeout": 10 } ] },
+      { "hooks": [ { "type": "command", "command": "last.exe" } ] }
+    ],
+    "SessionStart": [
+      { "hooks": [ { "type": "command", "command": "C:/old/agentline-hook.exe" } ] },
+      { "hooks": [ { "type": "command", "command": "herdr.exe" } ] }
+    ],
+    "PreToolUse": [
+      { "matcher": "*", "hooks": [ { "type": "command", "command": "C:/old/agentline-hook.exe" }, { "type": "command", "command": "mixed.exe" } ] }
+    ],
+    "Elsewhere": [
+      { "hooks": [ { "type": "command", "command": "C:/old/agentline-hook.exe" } ] },
+      { "hooks": [ { "type": "command", "command": "keep.exe" } ] }
+    ]
+  }
+}
+'@
+    [IO.File]::WriteAllText($file, $placed)
+    Assert-True 'exit code 0' ((Invoke-Setup install) -eq 0)
+    $j = Get-Content -LiteralPath $file -Raw | ConvertFrom-Json
+    Assert-True 'ours replaced in the middle, theirs before and after it stay' ((@($j.hooks.Stop | ForEach-Object { $_.hooks[0].command }) -join ',') -eq
+        ('first.exe,' + $j.hooks.Stop[1].hooks[0].command + ',last.exe') -and $j.hooks.Stop[1].hooks[0].command -like '*AgentLine/agentline-hook.exe"')
+    Assert-True 'ours first stays first, the next tool''s stays second' ($j.hooks.SessionStart[0].hooks[0].command -like '*AgentLine/agentline-hook.exe"' -and
+        $j.hooks.SessionStart[1].hooks[0].command -eq 'herdr.exe')
+    Assert-True 'ours taken out of a shared entry, which stays first; ours added after it' ($j.hooks.PreToolUse[0].hooks[0].command -eq 'mixed.exe' -and
+        @($j.hooks.PreToolUse[0].hooks).Count -eq 1 -and $j.hooks.PreToolUse[1].hooks[0].command -like '*agentline-hook*')
+    Assert-True 'ours taken out of an event we don''t use, theirs kept' (@($j.hooks.Elsewhere).Count -eq 1 -and $j.hooks.Elsewhere[0].hooks[0].command -eq 'keep.exe')
+    Assert-True 'events keep their order, new ones after them' ((@($j.hooks.PSObject.Properties.Name) | Select-Object -First 4) -join ',' -eq 'Stop,SessionStart,PreToolUse,Elsewhere' -and
+        (Get-Ours $j) -eq 10)
+    Get-Backups | Select-Object -Skip 1 | Remove-Item
+
+    Write-Host 'Line endings kept'
+    foreach ($nl in @(@('LF', "`n"), @('CRLF', "`r`n"))) {
+        [IO.File]::WriteAllText($file, ('{' + $nl[1] + '  "model": "opus"' + $nl[1] + '}' + $nl[1]))
+        Invoke-Setup install | Out-Null
+        $text = [IO.File]::ReadAllText($file)
+        $other = if ($nl[0] -eq 'LF') { $text.Contains("`r") } else { ($text -replace "`r`n", '').Contains("`n") }
+        Assert-True "$($nl[0]) file stays $($nl[0])" ((Get-Ours ($text | ConvertFrom-Json)) -eq 10 -and $text.EndsWith('}' + $nl[1]) -and -not $other)
+    }
     Get-Backups | Select-Object -Skip 1 | Remove-Item
 
     Write-Host 'Install over an older version''s hooks (no Interrupt yet)'
     $j = $before | ConvertFrom-Json
     $j.hooks.PSObject.Properties.Remove('Interrupt')
-    [IO.File]::WriteAllText($file, ($j | ConvertTo-Json -Depth 10))
+    $olderText = $j | ConvertTo-Json -Depth 10
+    [IO.File]::WriteAllText($file, $olderText)
     Assert-True 'exit code 0' ((Invoke-Setup install) -eq 0)
     $j = Get-Content -LiteralPath $file -Raw | ConvertFrom-Json
     Assert-True 'Interrupt added, nothing doubled' ((Get-Ours $j) -eq 10 -and @($j.hooks.Interrupt).Count -eq 1)
+    $older = $olderText | ConvertFrom-Json
+    Assert-True 'everything else as it was, Interrupt last' (((@($j.hooks.PSObject.Properties.Name) -join ',') -eq ((@($older.hooks.PSObject.Properties.Name) + 'Interrupt') -join ',')) -and
+        (($j.hooks.PSObject.Properties | Where-Object Name -ne 'Interrupt' | ForEach-Object { $_.Value | ConvertTo-Json -Depth 9 -Compress }) -join '|') -eq
+        (($older.hooks.PSObject.Properties | ForEach-Object { $_.Value | ConvertTo-Json -Depth 9 -Compress }) -join '|'))
     Get-Backups | Select-Object -Skip 1 | Remove-Item
     [IO.File]::WriteAllText($file, $before)
 
@@ -282,6 +336,15 @@ try {
     Assert-True 'remove: exit code 0' ((Invoke-AgySetup remove $agyFile) -eq 0)
     $j = Get-Content -LiteralPath $agyFile -Raw | ConvertFrom-Json
     Assert-True 'remove: our group gone, theirs kept' ((@($j.PSObject.Properties.Name) -join ',') -eq 'notify,off,copied')
+    Invoke-AgySetup install $agyFile | Out-Null
+    $j = Get-Content -LiteralPath $agyFile -Raw | ConvertFrom-Json
+    $j.agentline.Stop[0].timeout = 9
+    $moved = [ordered]@{ notify = $j.notify; agentline = $j.agentline; off = $j.off; copied = $j.copied }
+    [IO.File]::WriteAllText($agyFile, ($moved | ConvertTo-Json -Depth 10))
+    Assert-True 'a changed group of ours put right where it stands' ((Invoke-AgySetup install $agyFile) -eq 0 -and
+        (@((Get-Content -LiteralPath $agyFile -Raw | ConvertFrom-Json).PSObject.Properties.Name) -join ',') -eq 'notify,agentline,off,copied' -and
+        (Get-Content -LiteralPath $agyFile -Raw | ConvertFrom-Json).agentline.Stop[0].timeout -eq 10)
+    Invoke-AgySetup remove $agyFile | Out-Null
     Set-Content -LiteralPath $agyFile -Value '{ "agentline": { "Stop": [ { "command": "someone-else.exe" } ] } }' -Encoding UTF8
     Assert-True 'a group "agentline" that is not ours: exit code 1, untouched' ((Invoke-AgySetup install $agyFile) -eq 1 -and
         (Get-Content -LiteralPath $agyFile -Raw).Contains('someone-else.exe'))

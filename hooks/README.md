@@ -33,7 +33,12 @@ open sessions afterwards.
 Codex runs a hook only once you have trusted it: at its next start it shows "Hooks need
 review" (choose Trust all, or review them in `/hooks`). It stores a hash of each entry and asks
 again whenever one changes, so AgentLine's Codex entries (command, matcher, timeout) must stay
-exactly the same from version to version.
+exactly the same from version to version. It knows each entry by its event and its place in
+that event's list (`hooks.json:session_start:0:0` in `config.toml`), so hook setup changes
+entries where they stand: an entry that's already right isn't moved, and a new one (an event a
+newer AgentLine handles) goes at the end of its event's list. Only the new entry needs
+trusting then. The order of the events in the file doesn't matter. Setup also keeps each
+file's own line endings.
 
 For manual setup, build with `build.ps1`, copy `bin\agentline-hook.exe` anywhere, and
 merge `settings-snippet.json` into `~/.claude/settings.json` and `codex-hooks-snippet.json`

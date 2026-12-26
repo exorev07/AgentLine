@@ -316,9 +316,14 @@ public static class HookSetup
         if (File.Exists(path))
             File.Copy(path, $"{path}.agentline-backup-{DateTime.Now:yyyyMMdd-HHmmss}", overwrite: true);
 
+        // Keep the file's own line endings: the agents write theirs with \n even on Windows, and
+        // a file whose every line changed would look rewritten in a diff or a dotfiles repo. A
+        // new file gets the system's.
+        string newLine = text.Contains("\r\n") ? "\r\n" : text.Contains('\n') ? "\n" : Environment.NewLine;
         var options = new JsonSerializerOptions
         {
             WriteIndented = true,
+            NewLine = newLine,
             // Keep characters such as < > & ' and non-English text readable rather than \u-escaped.
             Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
         };
@@ -326,9 +331,9 @@ public static class HookSetup
         // left half-written.
         string temp = path + ".agentline-tmp";
 #if AGENTLINE_LINUX
-        WriteWithModeOf(path, temp, settings.ToJsonString(options) + Environment.NewLine);
+        WriteWithModeOf(path, temp, settings.ToJsonString(options) + newLine);
 #else
-        File.WriteAllText(temp, settings.ToJsonString(options) + Environment.NewLine, new UTF8Encoding(false));
+        File.WriteAllText(temp, settings.ToJsonString(options) + newLine, new UTF8Encoding(false));
 #endif
         File.Move(temp, path, overwrite: true);
         return true;
@@ -346,16 +351,21 @@ public static class HookSetup
         else
             throw new InvalidDataException($"\"hooks\" in {path} is not an object; left untouched.");
 
-        // Already as wanted, wherever ours stand among the user's own hooks: removing and adding
-        // them again would move them to the end, and so rewrite the file for nothing.
-        if (install && AlreadyInstalled(hooks, target))
-            return false;
-
-        RemoveOurs(hooks);
+        // Each entry is put right where it stands rather than all of ours taken out and added
+        // again at the end: Codex knows a trusted hook by its event and its place in that
+        // event's list ("session_start:0:0" in its config.toml), so moving ours, or moving
+        // another tool's entry by taking ours out from in front of it, would make Codex ask
+        // the user to trust both again. Only a new entry (e.g. an event a newer AgentLine
+        // handles) goes at the end of its event's list.
+        foreach (string evt in hooks.Select(p => p.Key).ToList())
+        {
+            if (!install || !target.Events.Contains(evt))
+                SetOurs(hooks, evt, null);
+        }
         if (install)
         {
             foreach (string evt in target.Events)
-                AddOurs(hooks, evt, target);
+                SetOurs(hooks, evt, OurEntry(evt, target));
         }
         if (hooks.Count == 0)
             settings.Remove("hooks");
@@ -374,8 +384,13 @@ public static class HookSetup
             && !root.Any(p => p.Key != GroupName && HasOurs(p.Value)))
             return false;
 
+        // Where our group stands, so a changed one goes back in the same place (the number of
+        // groups before it that stay).
+        int place = -1;
         foreach (string name in root.Select(p => p.Key).ToList())
         {
+            if (name == GroupName)
+                place = root.IndexOf(name);
             if (root[name] is not JsonObject group || !RemoveOursFromGroup(group))
                 continue;
             if (group.All(p => p.Key == "enabled"))
@@ -386,7 +401,10 @@ public static class HookSetup
             // Something of the user's own under our name, with ours taken out: not ours to replace.
             if (root.ContainsKey(GroupName))
                 throw new InvalidDataException($"{path} has a hook group \"{GroupName}\" that isn't AgentLine's; left untouched.");
-            root[GroupName] = wanted;
+            if (place >= 0)
+                root.Insert(place, GroupName, wanted);
+            else
+                root[GroupName] = wanted;
         }
         return true;
     }
@@ -491,29 +509,48 @@ public static class HookSetup
     }
 
 #endif
-    // Removes every AgentLine entry. A group left with no hooks goes, and an event left with
-    // no groups goes too. Anything not shaped like a hook list is left as it is.
-    private static void RemoveOurs(JsonObject hooks)
+    // Leaves one event's list with exactly one entry of ours, `wanted`, or with none when it is
+    // null, keeping every entry's place. The first entry that holds only our hooks becomes
+    // `wanted` where it stands (untouched when it already is); our hooks anywhere else in the
+    // list are taken out, and an entry left empty by that goes. With no such entry, `wanted`
+    // goes at the end. An event left with no entries goes too. Something not shaped like a hook
+    // list is left as it is, unless we need to add to it.
+    private static void SetOurs(JsonObject hooks, string evt, JsonObject? wanted)
     {
-        foreach (string evt in hooks.Select(p => p.Key).ToList())
+        if (hooks[evt] is not JsonArray groups)
         {
-            if (hooks[evt] is not JsonArray groups)
-                continue;
-            for (int i = groups.Count - 1; i >= 0; i--)
-            {
-                if (groups[i] is not JsonObject group || group["hooks"] is not JsonArray inner)
-                    continue;
-                for (int j = inner.Count - 1; j >= 0; j--)
-                {
-                    if (IsOurs(inner[j]))
-                        inner.RemoveAt(j);
-                }
-                if (inner.Count == 0)
-                    groups.RemoveAt(i);
-            }
-            if (groups.Count == 0)
-                hooks.Remove(evt);
+            if (wanted == null)
+                return;
+            if (hooks[evt] is not null)
+                throw new InvalidDataException($"\"hooks.{evt}\" is not a list; left untouched.");
+            hooks[evt] = new JsonArray(wanted);
+            return;
         }
+
+        bool placed = false;
+        for (int i = 0; i < groups.Count; i++)
+        {
+            if (groups[i] is not JsonObject group || group["hooks"] is not JsonArray inner || !inner.Any(IsOurs))
+                continue;
+            if (wanted != null && !placed && inner.All(IsOurs))
+            {
+                if (!JsonNode.DeepEquals(group, wanted))
+                    groups[i] = wanted;
+                placed = true;
+                continue;
+            }
+            for (int j = inner.Count - 1; j >= 0; j--)
+            {
+                if (IsOurs(inner[j]))
+                    inner.RemoveAt(j);
+            }
+            if (inner.Count == 0)
+                groups.RemoveAt(i--);
+        }
+        if (wanted != null && !placed)
+            groups.Add(wanted);
+        if (groups.Count == 0)
+            hooks.Remove(evt);
     }
 
     private static bool IsOurs(JsonNode? hook) =>
@@ -521,24 +558,6 @@ public static class HookSetup
         && o["command"] is JsonValue v
         && v.TryGetValue(out string? command)
         && command.Contains(Marker, StringComparison.OrdinalIgnoreCase);
-
-    // True when each of the target's events has our entry exactly once, just as AddOurs would
-    // write it, and no other event has one.
-    private static bool AlreadyInstalled(JsonObject hooks, Target target)
-    {
-        foreach (string evt in hooks.Select(p => p.Key).Union(target.Events))
-        {
-            var ours = (hooks[evt] as JsonArray ?? new JsonArray())
-                .Where(g => g is JsonObject group && group["hooks"] is JsonArray inner && inner.Any(IsOurs))
-                .ToList();
-            bool asWanted = target.Events.Contains(evt)
-                ? ours.Count == 1 && JsonNode.DeepEquals(ours[0], OurEntry(evt, target))
-                : ours.Count == 0;
-            if (!asWanted)
-                return false;
-        }
-        return true;
-    }
 
     private static JsonObject OurEntry(string evt, Target target)
     {
@@ -552,17 +571,5 @@ public static class HookSetup
             ["timeout"] = target.Timeout(evt),
         });
         return entry;
-    }
-
-    // Appends our entry to the event's list, after any hooks the user already has there.
-    private static void AddOurs(JsonObject hooks, string evt, Target target)
-    {
-        JsonObject entry = OurEntry(evt, target);
-        if (hooks[evt] is JsonArray groups)
-            groups.Add(entry);
-        else if (hooks[evt] is null)
-            hooks[evt] = new JsonArray(entry);
-        else
-            throw new InvalidDataException($"\"hooks.{evt}\" is not a list; left untouched.");
     }
 }
