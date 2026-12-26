@@ -91,7 +91,7 @@ check 'install: the hook is in place and runs natively' eq "$(test -x "$hook" &&
 check 'install: the app is in place' test -x "$install_dir/app/agentline"
 check 'install: hooks added with the installed hook path' \
     eq "$(py "$home/.claude/settings.json" '[h["command"] for g in j["hooks"]["PreToolUse"] for h in g["hooks"]]')" "[\"$want\"]"
-check 'install: other settings and hooks kept' eq "$(py "$home/.claude/settings.json" 'j["model"] == "opus" and j["hooks"]["Stop"][0]["hooks"][0]["command"] == "notify-send done" and len(j["hooks"]) == 9')" true
+check 'install: other settings and hooks kept' eq "$(py "$home/.claude/settings.json" 'j["model"] == "opus" and j["hooks"]["Stop"][0]["hooks"][0]["command"] == "notify-send done" and len(j["hooks"]) == 10')" true
 check 'install: settings backed up first' eq "$(ls "$home/.claude" | grep -c '^settings.json.agentline-backup-')" 1
 check 'install: no ~/.codex created (Codex not installed)' test ! -e "$home/.codex"
 check 'install: no Codex message' eq "$(grep -c 'Codex asks once' "$tmp/out.txt")" 0

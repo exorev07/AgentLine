@@ -182,7 +182,7 @@ check 'no Codex: exit code 0' eq $? 0
 check 'no Codex: ~/.codex not created' test ! -e "$home/.codex"
 check 'no Antigravity: ~/.gemini not created' test ! -e "$home/.gemini"
 check 'no settings.json yet: created with the entries, nothing to back up' \
-    eq "$(py "$home/.claude/settings.json" 'len(j["hooks"])')$(count "$home/.claude" '*.agentline-backup-*')" 90
+    eq "$(py "$home/.claude/settings.json" 'len(j["hooks"])')$(count "$home/.claude" '*.agentline-backup-*')" 100
 app --remove-hooks
 check 'remove from a file holding only ours: no "hooks" left' is_true "$home/.claude/settings.json" '"hooks" not in j'
 
@@ -210,7 +210,7 @@ check 'private settings: still 600 after install' eq "$(stat -c %a "$home/.claud
 check 'private settings: the backup is 600 too' eq "$(stat -c %a "$home"/.claude/settings.json.agentline-backup-*)" 600
 check 'private settings: other modes kept exactly (640)' eq "$(stat -c %a "$home/.codex/hooks.json")" 640
 check 'private settings: the leftover temporary file is gone' test ! -e "$home/.claude/settings.json.agentline-tmp"
-check 'private settings: the entries were added' is_true "$home/.claude/settings.json" 'j["env"] == {"SOME_API_KEY": "secret"} and len(j["hooks"]) == 9'
+check 'private settings: the entries were added' is_true "$home/.claude/settings.json" 'j["env"] == {"SOME_API_KEY": "secret"} and len(j["hooks"]) == 10'
 sleep 1.1
 app --remove-hooks
 check 'private settings: still 600 after remove' eq "$(stat -c %a "$home/.claude/settings.json")" 600
@@ -230,7 +230,7 @@ check 'symlink: exit code 0' eq $? 0
 check 'symlink: settings.json is still a link, pointing where it did' \
     eq "$(test -L "$home/.claude/settings.json" && readlink "$home/.claude/settings.json")" ../dotfiles/claude/settings.json
 check 'symlink: the file it points to got the entries, other settings kept' \
-    is_true "$home/dotfiles/claude/settings.json" 'j["model"] == "sonnet" and len(j["hooks"]) == 9'
+    is_true "$home/dotfiles/claude/settings.json" 'j["model"] == "sonnet" and len(j["hooks"]) == 10'
 check 'symlink: the backup is next to that file' eq "$(count "$home/dotfiles/claude" 'settings.json.agentline-backup-*')" 1
 check 'symlink: no backup or temp file next to the link' eq "$(count "$home/.claude" '*agentline*')" 0
 check 'symlink chain: both links kept' eq "$(readlink "$home/.codex/hooks.json") $(readlink "$home/dotfiles/codex/hooks.json")" \
@@ -250,7 +250,7 @@ mkdir -p "$home/.claude" "$home/dotfiles"
 ln -s ../dotfiles/new-settings.json "$home/.claude/settings.json"
 app --install-hooks 2> /dev/null
 check 'dangling symlink: the file it names is created, the link kept' \
-    eq "$(test -L "$home/.claude/settings.json" && py "$home/dotfiles/new-settings.json" 'len(j["hooks"])')" 9
+    eq "$(test -L "$home/.claude/settings.json" && py "$home/dotfiles/new-settings.json" 'len(j["hooks"])')" 10
 # A link loop can't be followed: exit 1, the links left as they are.
 home="$tmp/home loop"
 mkdir -p "$home/.claude"
