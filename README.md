@@ -43,7 +43,7 @@ for you or done, so you can get on with something else and come back when you're
 
 | Working | Needs you | Done |
 |:---:|:---:|:---:|
-| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/state-working-dark.png"><img src="docs/images/state-working-light.png" width="230" alt="The widget while an agent is working"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/state-needs-dark.png"><img src="docs/images/state-needs-light.png" width="230" alt="The widget while an agent needs you"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/state-done-dark.png"><img src="docs/images/state-done-light.png" width="230" alt="The widget once an agent is done"></picture> |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/state-working-dark.png"><img src="docs/images/state-working-light.png" width="240" alt="The widget while an agent is working"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/state-needs-dark.png"><img src="docs/images/state-needs-light.png" width="240" alt="The widget while an agent needs you"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/state-done-dark.png"><img src="docs/images/state-done-light.png" width="240" alt="The widget once an agent is done"></picture> |
 | Plain tile | Tile flashes amber | Tile turns green |
 
 </div>
