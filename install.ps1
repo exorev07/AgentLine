@@ -1,7 +1,7 @@
 <#
 .SYNOPSIS
-    Installs (or removes) AgentLine from source: the taskbar app and its hooks for Claude Code
-    and Codex.
+    Installs (or removes) AgentLine from source: the taskbar app and its hooks for Claude Code,
+    Codex and Antigravity.
 
 .DESCRIPTION
     For building from the repo; most people should use the installer instead
@@ -13,9 +13,10 @@
     2. Publishes the app (needs the .NET 10 SDK) to %LOCALAPPDATA%\AgentLine\app\, so the
        running copy never locks the repo's build output. A running AgentLine is closed
        first and the new one started afterwards.
-    3. Adds AgentLine's hook entries to ~/.claude/settings.json and, when Codex is installed
-       (CODEX_HOME or ~/.codex exists), to ~/.codex/hooks.json, leaving every other setting
-       and every other hook as it is. The app does this (AgentLine.exe --install-hooks, see
+    3. Adds AgentLine's hook entries to ~/.claude/settings.json, when Codex is installed
+       (CODEX_HOME or ~/.codex exists) to ~/.codex/hooks.json, and when Antigravity is
+       installed (~/.gemini/antigravity, antigravity-cli or antigravity-ide exists) to
+       ~/.gemini/config/hooks.json, leaving every other setting and every other hook as it is. The app does this (AgentLine.exe --install-hooks, see
        src\AgentLine\HookSetup.cs), the same code the installer uses. When a file changes,
        the original is backed up next to it first (<file>.agentline-backup-<time>);
        when AgentLine's hooks are already in place it is left alone. Codex asks once to
@@ -41,6 +42,11 @@
     Codex hooks file to edit. Defaults to hooks.json in CODEX_HOME or ~/.codex; mainly for
     testing. Only edited when its folder exists (install) or the file exists (uninstall).
 
+.PARAMETER AntigravityHooksPath
+    Antigravity hooks file to edit. Defaults to ~/.gemini/config/hooks.json; mainly for
+    testing. Only edited when Antigravity is installed (one of its folders two levels up)
+    or the file exists (uninstall).
+
 .EXAMPLE
     powershell -ExecutionPolicy Bypass -File install.ps1
 .EXAMPLE
@@ -50,7 +56,8 @@ param(
     [switch]$Uninstall,
     [switch]$Yes,
     [string]$SettingsPath = (Join-Path $HOME '.claude\settings.json'),
-    [string]$CodexHooksPath = (Join-Path $(if ($env:CODEX_HOME) { $env:CODEX_HOME } else { Join-Path $HOME '.codex' }) 'hooks.json')
+    [string]$CodexHooksPath = (Join-Path $(if ($env:CODEX_HOME) { $env:CODEX_HOME } else { Join-Path $HOME '.codex' }) 'hooks.json'),
+    [string]$AntigravityHooksPath = (Join-Path $HOME '.gemini\config\hooks.json')
 )
 
 $ErrorActionPreference = 'Stop'
@@ -78,20 +85,39 @@ function Test-Codex([string]$mode) {
     return Test-Path -LiteralPath $CodexHooksPath
 }
 
+# Whether to edit Antigravity's hooks file: when Antigravity is installed (one of the folders
+# its CLI, app or IDE keep in ~/.gemini, two levels above config\hooks.json), or, to remove,
+# when the file is there. The same rule as HookSetup.cs uses on its own.
+function Test-Antigravity([string]$mode) {
+    if ($mode -eq 'install') {
+        $geminiHome = Split-Path (Split-Path $AntigravityHooksPath)
+        foreach ($name in 'antigravity', 'antigravity-cli', 'antigravity-ide') {
+            if (Test-Path -LiteralPath (Join-Path $geminiHome $name) -PathType Container) { return $true }
+        }
+        return $false
+    }
+    return Test-Path -LiteralPath $AntigravityHooksPath
+}
+
 # Runs the app to add or remove the hooks (HookSetup.cs). It's a GUI exe, so wait for it
 # explicitly. Returns true on success; on failure the reason is in error.log.
-# Naming the files makes the app edit only those, so Codex's is passed only when it applies.
+# Naming the files makes the app edit only those, so Codex's and Antigravity's are passed
+# only when they apply.
 function Invoke-HookSetup([string]$exe, [string]$mode) {
     $hookArgs = @("--$mode-hooks", '--settings-path', "`"$SettingsPath`"")
     if (Test-Codex $mode) { $hookArgs += @('--codex-hooks-path', "`"$CodexHooksPath`"") }
+    if (Test-Antigravity $mode) { $hookArgs += @('--antigravity-hooks-path', "`"$AntigravityHooksPath`"") }
     $p = Start-Process -FilePath $exe -ArgumentList $hookArgs -Wait -PassThru
     return $p.ExitCode -eq 0
 }
 
-# The hook files this run edits, for the messages.
+# The hook files this run edits, for the messages: "a", "a and b" or "a, b and c".
 function Get-HookFiles([string]$mode) {
-    if (Test-Codex $mode) { return "$SettingsPath and $CodexHooksPath" }
-    return $SettingsPath
+    $files = @($SettingsPath)
+    if (Test-Codex $mode) { $files += $CodexHooksPath }
+    if (Test-Antigravity $mode) { $files += $AntigravityHooksPath }
+    if ($files.Count -eq 1) { return $files[0] }
+    return (($files[0..($files.Count - 2)]) -join ', ') + " and $($files[-1])"
 }
 
 # Closes every running AgentLine (installed or a dev build): only one copy can run, so a
@@ -135,7 +161,7 @@ if ($Uninstall) {
     if (-not (Test-Path -LiteralPath $AppExe)) {
         Write-Warning "The app isn't at $AppExe, so its hooks were not removed: delete the entries naming agentline-hook from $(Get-HookFiles 'remove') by hand."
     } else {
-        $files = Get-HookFiles 'remove'   # before the removal, while Codex's file still counts
+        $files = Get-HookFiles 'remove'   # before the removal, while Codex's and Antigravity's files still count
         if (Invoke-HookSetup $AppExe 'remove') {
             Write-Host "Removed the hooks from $files (if any were there)."
         } else {

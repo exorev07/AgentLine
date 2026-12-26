@@ -214,6 +214,25 @@ check 'codex: AgentLine entries gone from hooks.json, ~/.codex kept' \
 install_sh --uninstall -y
 check 'codex: uninstall twice says nothing to do' eq "$?$(grep -c 'nothing to do' "$tmp/out.txt")" 01
 
+# With Antigravity's CLI installed (~/.gemini/antigravity-cli exists): its hooks file too, in
+# AgentLine's own group; another group in that file is kept.
+home="$tmp/home antigravity"
+mkdir -p "$home/.claude" "$home/.gemini/antigravity-cli" "$home/.gemini/config"
+cat > "$home/.gemini/config/hooks.json" << 'EOF'
+{"other": {"Stop": [{"type": "command", "command": "echo other"}]}}
+EOF
+install_dir=$home/data/AgentLine
+install_sh -y
+check 'antigravity: exit code 0' eq $? 0
+check 'antigravity: the plan named both files' has "$tmp/out.txt" "Add hooks to:           $home/.claude/settings.json and $home/.gemini/config/hooks.json"
+export WANT_AGY="'$install_dir/agentline-hook' --agent antigravity --event Stop"
+check 'antigravity: hooks.json has the agentline group with all 5 events, other group kept' \
+    eq "$(py "$home/.gemini/config/hooks.json" 'sorted(j["agentline"]) == sorted(["SessionStart","PreInvocation","PreToolUse","PostToolUse","Stop"]) and j["agentline"]["Stop"][0]["command"] == os.environ["WANT_AGY"] and j["other"]["Stop"][0]["command"] == "echo other"')" true
+install_sh --uninstall -y
+check 'antigravity: uninstall exit code 0' eq $? 0
+check 'antigravity: agentline group gone, other group kept' \
+    eq "$(py "$home/.gemini/config/hooks.json" '"agentline-hook" not in json.dumps(j) and "other" in j')" true
+
 # A ~/.local/bin/agentline that isn't AgentLine's is never touched.
 home="$tmp/home other launcher"
 mkdir -p "$home/.claude" "$home/.local/bin"
