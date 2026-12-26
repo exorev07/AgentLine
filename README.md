@@ -24,9 +24,16 @@
   <a href="https://github.com/exorev07/AgentLine/discussions">Ask a question</a>
 </p>
 
-AgentLine is a small taskbar widget for [Claude Code](https://code.claude.com/docs/en/overview),
-[Codex](https://github.com/openai/codex) and [Antigravity](https://antigravity.google). It shows whether each session is working, waiting
-for you or done, so you can get on with something else and come back when you're needed.
+Set your coding agents loose, then go do something else. AgentLine sits on your taskbar and tells
+you at a glance which of your [Claude Code](https://code.claude.com/docs/en/overview),
+[Codex](https://github.com/openai/codex) and [Antigravity](https://antigravity.google) sessions are
+busy, which are done and which are stuck waiting on you. No more flipping between windows to check
+whether it's finished yet.
+
+And it costs you nothing: no account, no extra tokens, no peeking. AgentLine listens to the hooks the
+agents run on your own computer, so it never adds a word to your conversations or calls a model, and
+it never reads your prompts, the agent's replies or your logins. Nothing about your sessions leaves
+your machine.
 
 ![A Codex session in Windows Terminal and Claude Code in VS Code work at the same time. The AgentLine widget on the taskbar shows the session that needs attention: amber while Claude Code waits for permission, then the Codex session once Claude Code is done. Hovering opens the panel with every session; clicking a row brings that session's window to the front, switching between Codex and VS Code. Working stretches are sped up](https://github.com/user-attachments/assets/a9a9daa2-f12e-4bd0-88a2-e7689edd0564)
 
@@ -45,8 +52,8 @@ for you or done, so you can get on with something else and come back when you're
 - **At home on the taskbar:** it follows light and dark mode, can be see-through like Windows' own
   taskbar buttons, shrinks to just a logo on a crowded taskbar, and can sit on every screen's
   taskbar.
-- **Private:** no account and no usage data. It never reads your conversations or login tokens.
-  [More on privacy](#privacy)
+- **Private, and free to run:** no account, no usage data and no extra tokens. It never reads your
+  conversations or login tokens. [More on privacy](#privacy)
 
 ### The state, at a glance
 
@@ -152,6 +159,8 @@ Tried it on another distribution or desktop?
 
 ## Privacy
 
+- **No extra tokens.** The hooks run on your computer, outside the model. AgentLine adds nothing to
+  the agent's context and never calls a model, so your usage and limits stay exactly as they were.
 - **Your sessions stay on your computer.** AgentLine reads only small status files that its own
   hook writes, and a session's file is deleted when the session ends.
 - **No conversations or credentials.** The hook records the event, the tool and its target (a file
@@ -182,7 +191,7 @@ hook writes the session's state to a file, and the app watches those files and u
   before 2.1.335), so the widget keeps the last state until something else happens, and turns grey
   after 10 minutes without an update.
 - On a crowded taskbar the widget shrinks to its logo, then hides until there's room.
-- AgentLine shows no token use or cost, as hooks don't report them.
+- AgentLine doesn't show your token use or cost, as hooks don't report them. (It uses none itself.)
 
 See all [known limitations](docs/guide.md#known-limitations) and
 [troubleshooting](docs/guide.md#troubleshooting).

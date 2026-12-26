@@ -274,7 +274,8 @@ shown as `~`. For questions, use [Discussions](https://github.com/exorev07/Agent
 
 - **Stats are approximate.** Edited files are those changed with the agent's own editing tools, not by a
   shell command or script. A tool call counts as it starts, so one you then deny still counts.
-- **No tokens or cost.** Hooks don't report them.
+- **No token use or cost.** Hooks don't report them, so AgentLine can't show them. (It uses no tokens
+  itself: see [Privacy in detail](#privacy-in-detail).)
 - **Windows Terminal tabs** are found by name. When two tabs share a name, a profile has a fixed tab title,
   or the session is in a split pane that isn't focused, AgentLine brings up the window and leaves the tab as
   it is.
@@ -291,6 +292,12 @@ shown as `~`. For questions, use [Discussions](https://github.com/exorev07/Agent
 
 ## Privacy in detail
 
+- **No extra tokens.** The hook runs on your computer when an agent calls it, outside the model. It prints
+  nothing back to Claude Code or Codex, so nothing is added to the conversation (Antigravity wants a reply
+  from every hook, so it gets `{}`, or `{"decision":"allow"}` before a tool runs, which leaves the choice
+  to Antigravity's own permission rules). Neither the hook
+  nor the app ever calls a model, so AgentLine doesn't touch your usage or limits. Each hook run takes
+  about 100 ms.
 - **One network call: the update check.** Once a day (and when you click **Check now**) AgentLine asks
   GitHub's public API for the latest release
   (`api.github.com/repos/exorev07/AgentLine/releases/latest`) and compares its version number with yours.
