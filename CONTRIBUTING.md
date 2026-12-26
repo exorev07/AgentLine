@@ -11,7 +11,7 @@ The form asks for what helps most:
   version is the first line of the menu)
 - your Windows version, or your Linux distribution, desktop, and whether it's X11 or Wayland
 - which agent (Claude Code, Codex or Antigravity) and how it was running: Windows Terminal, the classic
-  console, a Linux terminal or the VS Code extension
+  console, the VS Code extension, herdr, Orca or a Linux terminal
 - your taskbar setup, if the bug is about where the widget sits (alignment, size, position,
   auto-hide, display scaling)
 - the error log, if there is one: right-click the widget or tray icon > **View logs**, or

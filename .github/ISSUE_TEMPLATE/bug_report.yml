@@ -67,6 +67,8 @@ body:
         - Windows Terminal
         - Classic console (cmd or PowerShell window)
         - VS Code extension
+        - herdr (desktop app or in a terminal)
+        - Orca
         - Linux terminal (say which below)
         - Other (say which below)
     validations:
