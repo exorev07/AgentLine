@@ -260,6 +260,11 @@ shown as `~`. For questions, use [Discussions](https://github.com/exorev07/Agent
 - **A new session appears with its first prompt**, and model changes show with the next prompt, as with Codex.
 - **A finished conversation stays listed** until `agy` exits or starts a new conversation (`/new`):
   Antigravity reports no session end.
+- **Several Antigravity tabs in one Windows Terminal window.** By default Antigravity leaves the tab's name
+  alone, so its tabs are named after the shell and AgentLine can't tell them apart: clicking a session brings
+  up the window but not its tab. Turn on **Terminal Title** in agy's `/config` (agy 1.6.4 or later) with
+  `Session name` and `Project` ticked (`Agent status` is fine too): each tab then gets its own name, from the
+  conversation's title or, before it has one, the project.
 
 **All agents**
 
