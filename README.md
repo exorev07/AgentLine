@@ -1,11 +1,10 @@
-<h1 align="center">
+<!-- The banner is two PNGs (dark and light), drawn at 2x so it stays sharp on high-DPI screens. -->
+<p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/images/logo-dark.svg">
-    <img src="docs/images/logo-light.svg" width="96" height="96" alt="AgentLine logo">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/banner-dark.png">
+    <img src="docs/images/banner-light.png" width="100%" alt="AgentLine: Your coding agents' status, live on your taskbar. Beside the name, three widgets: Claude Code editing a file, Codex waiting for permission, and a finished Antigravity session">
   </picture>
-  <br>
-  AgentLine
-</h1>
+</p>
 
 <p align="center">
   <a href="https://github.com/exorev07/AgentLine/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/exorev07/AgentLine?color=b3a4f2&labelColor=262624"></a>
@@ -14,10 +13,6 @@
   <a href="#linux-experimental"><img alt="Linux: experimental" src="https://img.shields.io/badge/Linux-experimental-8f8d87?labelColor=262624"></a>
   <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-8f8d87?labelColor=262624"></a>
 </p>
-
-<h3 align="center">
-  Your coding agents' status, live on your taskbar.
-</h3>
 
 <p align="center">
   <a href="https://github.com/exorev07/AgentLine/releases/latest"><b>Download for Windows</b></a>

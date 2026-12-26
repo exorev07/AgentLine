@@ -10,8 +10,7 @@ the hover panel does, and the prompt says "a coding agent, in a terminal" withou
 anything from any agent's logo.
 
 `logo.svg` is the master drawing (dark lines, for viewing on a light background). The project
-README shows two copies of it, `docs/images/logo-light.svg` and `logo-dark.svg` (light lines,
-for GitHub's dark theme), above the name in plain heading text.
+README's banner (`docs/images/banner-light.png` and `banner-dark.png`) draws it beside the name.
 
 ## Rules it follows
 
@@ -65,8 +64,8 @@ plain logo; the uninstaller (`unins000.exe`) gets the setup icon, as Inno gives 
 
 ## Changing it
 
-1. Edit the paths, colours or sizes in `make-icons.ps1` (and `logo.svg`, the two README
-   copies in `docs/images/` and this file, to keep them in step).
+1. Edit the paths, colours or sizes in `make-icons.ps1` (and `logo.svg` and this file, to
+   keep them in step; the README banner in `docs/images/` needs redrawing too).
 2. Run it: `powershell -ExecutionPolicy Bypass -File src\AgentLine\Assets\Icons\make-icons.ps1`.
    It draws with WPF and needs nothing beyond Windows.
 3. Rebuild and reinstall (`installer\build.ps1`, or `install.ps1` from source). Windows caches
