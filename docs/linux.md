@@ -100,8 +100,8 @@ turned it off. Use `./install.sh -y` to skip the question.
 - **Click a session** in the list to bring its terminal or VS Code window to the front (X11 only). When a
   terminal has several windows, AgentLine picks the one whose title names the project. It doesn't switch
   tabs.
-- **Right-click the session list** for the menu: show or hide the widget, start at login, settings, report
-  a bug, view logs and exit.
+- **Right-click the session list** for the menu: show or hide the widget, start at login, settings, the
+  repository, report a bug, view logs and exit.
 - **Notifications** tell you when a session needs you and, if you turn it on, when one finishes. Clicking
   one opens the session.
 

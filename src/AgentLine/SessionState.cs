@@ -181,10 +181,6 @@ public sealed class SessionState
             .Select(x => x.Session)
             .ToList();
 
-    /// <summary>The session the box should show, or null if there are none. See Ordered.</summary>
-    public static SessionState? PickCurrent(IEnumerable<SessionState> sessions, DateTimeOffset now) =>
-        Ordered(sessions, now).FirstOrDefault();
-
     private int Rank(DateTimeOffset now) => GetDisplayState(now) switch
     {
         DisplayState.NeedsYou => 0,

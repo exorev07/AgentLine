@@ -73,7 +73,7 @@ function Get-LogoPng([int]$size, [string]$line, [string]$accent, [string]$tile, 
         $radius = $size * 0.22
         $dc.DrawRoundedRectangle((New-Brush $tile), $null, (New-Object System.Windows.Rect 0, 0, $size, $size), $radius, $radius)
         # 90%, with heavier lines below: at 78% with 2-unit lines the tile looked smaller than
-        # its taskbar neighbours, as the dark tile melts into a dark taskbar ("B" in README.md).
+        # its taskbar neighbours, as the dark tile melts into a dark taskbar.
         $fill = 0.90
     }
 

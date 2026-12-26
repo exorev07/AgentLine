@@ -1,5 +1,6 @@
 <!-- AgentLine on Linux: the light palette, the same keys and colours as the Windows app's
-     src/AgentLine/Themes/Light.xaml (made from it; keep the two the same). Every colour the Linux
+     src/AgentLine/Themes/Light.xaml (made from it; keep the two the same), except that Windows has
+     no working colours (it draws the logos in their own colours) and Linux no tile tints. Every colour the Linux
      app uses comes from here by key (Palette.cs reads it), for the hover panel, the settings,
      the tray icon and the panel widget alike. The see-through and neutral keys are unused on
      Linux, kept so the files match. -->

@@ -5,9 +5,10 @@ using System.Windows.Automation;
 namespace AgentLine;
 
 /// <summary>
-/// Finds the window a session's agent (Claude Code, Codex) runs in (a terminal or VS Code) and brings it to
-/// the front, in Windows Terminal also switches to the session's tab, and in herdr to its pane
-/// (`Herdr.cs`). Only asks Windows (and herdr) about processes, windows and their titles;
+/// Finds the window a session's agent (Claude Code, Codex, Antigravity) runs in (a terminal or VS Code) and
+/// brings it to the front, in Windows Terminal also switches to the session's tab, in herdr to its pane
+/// (`Herdr.cs`) and in Orca to its terminal (`Orca.cs`). Only asks Windows (and herdr or Orca) about
+/// processes, windows and their titles;
 /// reads nothing from inside them.
 /// </summary>
 public static class TerminalWindow
