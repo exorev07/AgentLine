@@ -186,7 +186,7 @@ public partial class SettingsWindow : FluentWindow
         AddSection("Sessions");
         _quietAfter = AddChoice(MoonIcon, "Mark as quiet after",
             "A session that still says working or waiting but has had no news for this long turns grey: "
-            + "it may be out of date, for example after pressing Esc in Claude Code.",
+            + "it may be out of date, for example after pressing Esc in Antigravity.",
             Settings.QuietChoices.Select(m => m == 0 ? "Never" : $"{m} minutes").ToArray(),
             i => Settings.Current.QuietAfterMinutes = Settings.QuietChoices[i], "stale grey gray idle timeout");
         _showReady = AddToggle(TabsIcon, "Show unused sessions",

@@ -30,8 +30,9 @@ agent's name, logos and (Linux) working colour (`Agents.cs`).
   never change any agent's hook command: existing installs would be left with two entries
   until they reinstall (and Codex would ask to trust them again, see below).
 - **Hooks used, Claude Code:** SessionStart, UserPromptSubmit, PreToolUse, PermissionRequest,
-  Notification, Stop, StopFailure, PostModelSwitch, SessionEnd. No hook fires on Esc or a
-  denied permission prompt, which is why a session goes "quiet" after a while without updates.
+  Notification, Stop, StopFailure, Interrupt, PostModelSwitch, SessionEnd. Interrupt (Esc or a
+  denied permission prompt) needs Claude Code 2.1.335+; no hook fires on approving a prompt or
+  on a crash, which is why a session goes "quiet" after a while without updates.
 - **Hooks used, Codex:** SessionStart, UserPromptSubmit, PreToolUse, PermissionRequest,
   PostToolUse, PreModelRequest, PostModelRequest, Stop, Interrupt, SessionEnd. Codex runs hook
   commands with PowerShell, and asks the user to trust each hook entry again whenever it

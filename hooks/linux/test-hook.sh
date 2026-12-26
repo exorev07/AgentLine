@@ -331,6 +331,20 @@ send "\"hook_event_name\":\"StopFailure\",\"error\":\"server_error\",\"prompt_id
 check 'long API error cut to 120 chars' is_true 'len(s["action"]) == 120 and s["action"].startswith("API error: x")'
 send '"hook_event_name":"SessionEnd","reason":"exit"'
 
+# Interrupt (Claude Code 2.1.335+): a denied permission prompt or Esc ends the turn.
+send '"hook_event_name":"UserPromptSubmit","prompt":"delete it","prompt_id":"p6"'
+send '"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"rm x"}'
+send '"hook_event_name":"PermissionRequest","tool_name":"Bash","tool_input":{"command":"rm x"}'
+check_state 'permission prompt -> needs you' needs_you 'Needs permission'
+send '"hook_event_name":"Interrupt","source":"user","reason":"permission_denied","via":"terminal"'
+check_state 'denied -> stopped' idle Stopped
+check 'no wait after a denial' is_true '"needs_you_since" not in s'
+send '"hook_event_name":"UserPromptSubmit","prompt":"go on","prompt_id":"p7"'
+check_state 'prompt after a denial -> working' working Thinking
+send '"hook_event_name":"Interrupt","source":"user","reason":"stop","via":"terminal"'
+check_state 'Esc -> stopped' idle Stopped
+send '"hook_event_name":"SessionEnd","reason":"exit"'
+
 # Stats for the hover panel: tool calls and distinct edited files this turn, and the mode.
 send '"hook_event_name":"SessionStart","source":"startup"'
 check 'new session: no tool calls, no files' is_true 's["turn_tool_calls"] == 0 and len(s["turn_files"]) == 0'
@@ -671,7 +685,6 @@ send '"hook_event_name":"SessionEnd","reason":"other"'
 hook_args=(--agent claude-code)
 file=$plain_file
 send '"hook_event_name":"UserPromptSubmit","prompt":"hi"'
-send '"hook_event_name":"Interrupt"'
 send '"hook_event_name":"PostModelRequest","status":"failed"'
 check_state 'claude code ignores Codex-only events (--agent claude-code works too)' working Thinking
 send '"hook_event_name":"SessionEnd","reason":"exit"'

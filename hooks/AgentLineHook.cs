@@ -8,7 +8,7 @@
 //     %LOCALAPPDATA%\AgentLine\state\antigravity-<conversationId>.json   (Antigravity CLI)
 //
 // Claude Code runs it with no arguments, on SessionStart, UserPromptSubmit, PreToolUse,
-// PermissionRequest, Notification, Stop, StopFailure, PostModelSwitch and SessionEnd.
+// PermissionRequest, Notification, Stop, StopFailure, Interrupt, PostModelSwitch and SessionEnd.
 // Codex runs it as "agentline-hook.exe --agent codex", on SessionStart, UserPromptSubmit,
 // PreToolUse, PermissionRequest, PostToolUse, PreModelRequest, PostModelRequest, Stop,
 // Interrupt and SessionEnd. Both send snake_case JSON with mostly the same field names.
@@ -662,10 +662,11 @@ static class AgentLineHook
                 break;
 
             case "Interrupt":
-                // Codex fires this when you press Esc and when you deny a permission prompt:
-                // the turn has stopped. (Claude Code fires nothing then.) "Stopped" rather than
-                // "Done", so the app sends no "is done" notification for a turn you ended.
-                if (!codex) return;
+                // Both agents fire this when you press Esc and when you deny a permission prompt:
+                // the turn has stopped. (Claude Code since 2.1.335; its "reason" says which,
+                // stop or permission_denied, but both end the turn the same way.) "Stopped"
+                // rather than "Done", so the app sends no "is done" notification for a turn
+                // you ended.
                 state = "idle";
                 action = "Stopped";
                 break;

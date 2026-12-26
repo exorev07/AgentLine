@@ -81,7 +81,7 @@ print(v if isinstance(v, str) else json.dumps(v, ensure_ascii=False))' "$1" "$2"
 is_true() { [ "$(py "$1" "$2")" = true ]; }
 count() { find "$1" -maxdepth 1 -name "$2" | wc -l; }
 
-claude_events='["SessionStart","UserPromptSubmit","PreToolUse","PermissionRequest","Notification","Stop","StopFailure","PostModelSwitch","SessionEnd"]'
+claude_events='["SessionStart","UserPromptSubmit","PreToolUse","PermissionRequest","Notification","Stop","StopFailure","Interrupt","PostModelSwitch","SessionEnd"]'
 codex_events='["SessionStart","UserPromptSubmit","PreToolUse","PermissionRequest","PostToolUse","PreModelRequest","PostModelRequest","Stop","Interrupt","SessionEnd"]'
 
 echo 'AgentLine on Linux: hook setup'

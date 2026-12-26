@@ -73,8 +73,8 @@ public sealed class Notifier : IDisposable
         }
 
         // Finished a turn: Stop sets idle + "Done". A turn the user ended (Esc, a denied
-        // prompt) sends nothing: Claude Code fires no hook then, and Codex's Interrupt writes
-        // "Stopped", not "Done".
+        // prompt) sends nothing: the Interrupt hook writes "Stopped", not "Done" (and older
+        // Claude Code and Antigravity fire no hook then).
         bool finished = s.State == "idle" && s.Action == "Done" && (before.State is "working" or "needs_you");
         if (finished && settings.NotifyFinished)
         {

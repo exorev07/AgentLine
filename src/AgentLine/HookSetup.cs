@@ -45,7 +45,7 @@ public static class HookSetup
     private static Target ClaudeCode => new(
         "Claude Code",
         ["SessionStart", "UserPromptSubmit", "PreToolUse", "PermissionRequest", "Notification",
-         "Stop", "StopFailure", "PostModelSwitch", "SessionEnd"],
+         "Stop", "StopFailure", "Interrupt", "PostModelSwitch", "SessionEnd"],
         ["PreToolUse", "PermissionRequest"],
         "*",
 #if AGENTLINE_LINUX

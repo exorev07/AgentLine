@@ -169,6 +169,7 @@ nothing from inside any process.
 | `Notification` (anything else, e.g. `idle_prompt`, `auth_success`) | unchanged | unchanged |
 | `Stop` | `idle` | `Done` |
 | `StopFailure` (the turn ended on an API error; fires instead of `Stop`) | `needs_you` | `API error: ` + Claude Code's error text (`last_assistant_message`, first line), e.g. `API error: Connection lost mid-response.`; without one, a short text for `error` (`rate limit reached`, `server overloaded`, ...) |
+| `Interrupt` (Claude Code 2.1.335+: Esc, or a denied permission prompt; `reason` `stop` or `permission_denied`) | `idle` | `Stopped` |
 | `PostModelSwitch` | `idle` for a new file, else unchanged | `Ready` for a new file, else unchanged. Sets `model` from `to_model` |
 | `SessionEnd` | file deleted (with reason `clear`, the model is kept for the next `SessionStart`, see below) | |
 
@@ -271,7 +272,7 @@ What differs (all seen live):
   `PostToolUse` when the tool is done; denying fires nothing.
 - **Esc fires nothing**, at a prompt, while the model thinks or while a command runs (no
   `Stop`, despite the docs), and neither does killing a subagent in `/agents`. The file stays
-  `working` until the next prompt's `PreInvocation` 0, as with Claude Code's Esc.
+  `working` until the next prompt's `PreInvocation` 0, as with Esc in Claude Code before 2.1.335.
 - **No session end.** `/exit` fires nothing (the app clears the file once `agy.exe` has
   gone), nor does `/new` (or `/clear`), which starts a new conversation in the same `agy.exe`.
   As one `agy.exe` runs one conversation at a time, a `SessionStart` deletes the other
@@ -342,18 +343,28 @@ from the first prompt, as Claude Code's own timer does. After Esc the file still
   Before this hook was added (2026-12-10, seen live) such a file stayed `working` until quiet.
   Checked live with Claude Code 2.1.340: a headless run that failed on sign-in fired
   `StopFailure` and the file read `needs_you`, `API error: Failed to authenticate: ...`.
-- **Claude Code fires no hook when you deny a permission prompt or press Esc**, and `Stop` doesn't
-  run for an interrupted turn (both confirmed in the Claude Code hooks docs and in a
-  live test). The file then keeps its last state, `needs_you` or `working`, until your
-  next prompt. The app should not treat such a file as proof that Claude is still busy.
-  For example, it could show a long-unchanged `working` or `needs_you` as quiet.
+- **Esc and a denied permission prompt fire `Interrupt` only from Claude Code 2.1.335 on**
+  (`Stop` doesn't run for an interrupted turn). With an older Claude Code, or a hook setup
+  from before AgentLine added `Interrupt` (the installer adds it on update), no hook fires then: the file
+  keeps its last state, `needs_you` or `working`, until your next prompt, and the app shows
+  a long-unchanged `working` or `needs_you` as quiet. An older Claude Code drops the
+  `Interrupt` entry with a warning and keeps the rest of settings.json (read in 2.1.334's
+  own code: `Unknown hook event "Interrupt" was ignored`).
+  Checked live with Claude Code 2.1.358 (2026-12-26): "No" at a permission prompt and Esc at
+  the prompt fired `Interrupt` with `source` `user`, `reason` `permission_denied`, `via`
+  `terminal`; Esc while a command ran or while Claude wrote fired it with `reason` `stop`.
+  "No, and tell Claude what to do differently" (Tab on No) doesn't end the turn: no
+  `Interrupt`, Claude goes on at once with its next tool call or `Stop`.
 - **The hover panel's counts are approximate.** A tool call counts at `PreToolUse`, before any
-  permission prompt, so a denied call still counts (no hook fires on a denial). Files changed
+  permission prompt, so a denied call still counts. Files changed
   by a shell command (`sed`, a script, a build) aren't in `turn_files`: only the editing tools'
   own file paths are. Hooks carry no token or cost figures, so the panel has none.
 - **After you approve a permission prompt**, the state stays `needs_you` while that tool
-  runs, until the next tool call or `Stop`. No hook fires on approval. `PostToolUse`
-  would only help after the tool has finished, so it isn't used.
+  runs, until the next tool call or `Stop`. No hook fires on approval (checked against the
+  hooks docs for Claude Code 2.1.358). `PostToolUse` would only help after the tool has
+  finished, so it isn't used. Watching for new child processes of `agent_pid` was considered
+  and dropped: hook commands, the status line, the search server and MCP servers start
+  children too, and Edit, Write, MCP and subagent calls start none.
 
 What the app does with this today: a file whose agent process is gone (no process
 with that id, or one with a different start time) is deleted. The widget is shown only while

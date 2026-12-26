@@ -263,6 +263,20 @@ try {
     Assert-True 'long API error cut to 120 chars' ($long.Length -eq 120 -and $long.StartsWith('API error: x'))
     Send-Event @{ hook_event_name = 'SessionEnd'; reason = 'exit' }
 
+    # Interrupt (Claude Code 2.1.335+): a denied permission prompt or Esc ends the turn.
+    Send-Event @{ hook_event_name = 'UserPromptSubmit'; prompt = 'delete it'; prompt_id = 'p6' }
+    Send-Event @{ hook_event_name = 'PreToolUse'; tool_name = 'Bash'; tool_input = @{ command = 'rm x' } }
+    Send-Event @{ hook_event_name = 'PermissionRequest'; tool_name = 'Bash'; tool_input = @{ command = 'rm x' } }
+    Assert-State 'permission prompt -> needs you' 'needs_you' 'Needs permission'
+    Send-Event @{ hook_event_name = 'Interrupt'; source = 'user'; reason = 'permission_denied'; via = 'terminal' }
+    Assert-State 'denied -> stopped' 'idle' 'Stopped'
+    Assert-True 'no wait after a denial' ($null -eq (Get-State).PSObject.Properties['needs_you_since'])
+    Send-Event @{ hook_event_name = 'UserPromptSubmit'; prompt = 'go on'; prompt_id = 'p7' }
+    Assert-State 'prompt after a denial -> working' 'working' 'Thinking'
+    Send-Event @{ hook_event_name = 'Interrupt'; source = 'user'; reason = 'stop'; via = 'terminal' }
+    Assert-State 'Esc -> stopped' 'idle' 'Stopped'
+    Send-Event @{ hook_event_name = 'SessionEnd'; reason = 'exit' }
+
     # Stats for the hover panel: tool calls and distinct edited files this turn, and the mode.
     Send-Event @{ hook_event_name = 'SessionStart'; source = 'startup' }
     $s = Get-State
@@ -545,7 +559,6 @@ try {
     $hookArgs = @('--agent', 'claude-code')
     $file = $plainFile
     Send-Event @{ hook_event_name = 'UserPromptSubmit'; prompt = 'hi' }
-    Send-Event @{ hook_event_name = 'Interrupt' }
     Send-Event @{ hook_event_name = 'PostModelRequest'; status = 'failed' }
     Assert-State 'claude code ignores Codex-only events (--agent claude-code works too)' 'working' 'Thinking'
     Send-Event @{ hook_event_name = 'SessionEnd'; reason = 'exit' }

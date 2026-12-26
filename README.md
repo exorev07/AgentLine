@@ -159,8 +159,9 @@ hook writes the session's state to a file, and the app watches those files and u
 
 ## Good to know
 
-- Claude Code doesn't report when you press Esc or deny a permission prompt, so the widget keeps
-  the last state until something else happens, and turns grey after 10 minutes without an update.
+- Antigravity doesn't report when you press Esc or deny a permission prompt (nor does Claude Code
+  before 2.1.335), so the widget keeps the last state until something else happens, and turns grey
+  after 10 minutes without an update.
 - On a crowded taskbar the widget shrinks to its logo, then hides until there's room.
 - AgentLine shows no token use or cost, as hooks don't report them.
 

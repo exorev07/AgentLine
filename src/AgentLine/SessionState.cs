@@ -11,8 +11,8 @@ public enum DisplayState
     NeedsYou,
     Idle,
     /// <summary>
-    /// Says working or needs-you, but nothing has changed for a long time. No hook fires on a
-    /// denied prompt, Esc or a crash, so the file may simply be out of date (hooks/README.md).
+    /// Says working or needs-you, but nothing has changed for a long time. Not every agent (or
+    /// version) fires a hook on a denied prompt or Esc, and none on a crash, so the file may simply be out of date (hooks/README.md).
     /// </summary>
     Quiet,
 }

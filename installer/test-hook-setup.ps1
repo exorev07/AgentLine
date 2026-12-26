@@ -61,7 +61,7 @@ try {
     Write-Host 'No settings file'
     Assert-True 'exit code 0' ((Invoke-Setup install) -eq 0)
     $j = Get-Content -LiteralPath $file -Raw | ConvertFrom-Json
-    Assert-True 'one entry per event (9)' ((Get-Ours $j) -eq 9)
+    Assert-True 'one entry per event (10)' ((Get-Ours $j) -eq 10)
     Assert-True 'tool events have matcher *' ($j.hooks.PreToolUse[0].matcher -eq '*' -and $j.hooks.PermissionRequest[0].matcher -eq '*')
     Assert-True 'other events have no matcher' ($null -eq $j.hooks.Stop[0].PSObject.Properties['matcher'])
     Assert-True 'quoted path with forward slashes' ($j.hooks.Stop[0].hooks[0].command -match '^"[^\\]+/AgentLine/agentline-hook\.exe"$')
@@ -90,7 +90,7 @@ try {
     Assert-True 'text kept readable' ($text.Contains("echo <ok> & 'fine' " + [char]0xe9))
     Assert-True 'big number kept exactly' ($text.Contains('12345678901234567890'))
     Assert-True 'user hook kept, ours after it' ($j.hooks.PreToolUse[0].hooks[0].command -eq 'my-check.exe' -and $j.hooks.PreToolUse[1].hooks[0].command -like '*agentline-hook*')
-    Assert-True 'old AgentLine entry replaced' ((Get-Ours $j) -eq 9 -and -not $text.Contains('C:/old/place'))
+    Assert-True 'old AgentLine entry replaced' ((Get-Ours $j) -eq 10 -and -not $text.Contains('C:/old/place'))
 
     Write-Host 'Install again'
     $before = Get-Content -LiteralPath $file -Raw
@@ -110,6 +110,15 @@ try {
     [IO.File]::WriteAllText($file, $changed)
     Assert-True 'an entry that differs is put right' ((Invoke-Setup install) -eq 0 -and $changed -ne $later -and
         (Get-Content -LiteralPath $file -Raw | ConvertFrom-Json).hooks.Stop[1].hooks[0].timeout -eq 10)
+    Get-Backups | Select-Object -Skip 1 | Remove-Item
+
+    Write-Host 'Install over an older version''s hooks (no Interrupt yet)'
+    $j = $before | ConvertFrom-Json
+    $j.hooks.PSObject.Properties.Remove('Interrupt')
+    [IO.File]::WriteAllText($file, ($j | ConvertTo-Json -Depth 10))
+    Assert-True 'exit code 0' ((Invoke-Setup install) -eq 0)
+    $j = Get-Content -LiteralPath $file -Raw | ConvertFrom-Json
+    Assert-True 'Interrupt added, nothing doubled' ((Get-Ours $j) -eq 10 -and @($j.hooks.Interrupt).Count -eq 1)
     Get-Backups | Select-Object -Skip 1 | Remove-Item
     [IO.File]::WriteAllText($file, $before)
 
@@ -150,13 +159,13 @@ try {
         New-Item -ItemType Directory -Path $copyDir | Out-Null
         $copy = Join-Path $copyDir 'settings.json'
         Copy-Item -LiteralPath $real -Destination $copy
-        $hasOurs = (Get-Ours (Get-Content -LiteralPath $copy -Raw | ConvertFrom-Json)) -eq 9
+        $hasOurs = (Get-Ours (Get-Content -LiteralPath $copy -Raw | ConvertFrom-Json)) -eq 10
         $before = Get-Content -LiteralPath $copy -Raw
         Assert-True 'exit code 0' ((Invoke-Setup install $copy) -eq 0)
         if ($hasOurs) {
             Assert-True 'already installed: unchanged' ((Get-Content -LiteralPath $copy -Raw) -eq $before)
         } else {
-            Assert-True 'hooks added' ((Get-Ours (Get-Content -LiteralPath $copy -Raw | ConvertFrom-Json)) -eq 9)
+            Assert-True 'hooks added' ((Get-Ours (Get-Content -LiteralPath $copy -Raw | ConvertFrom-Json)) -eq 10)
         }
     }
 

@@ -241,9 +241,13 @@ shown as `~`. For questions, use [Discussions](https://github.com/exorev07/Agent
 
 **Claude Code**
 
-- **Esc and denied permissions aren't seen.** Claude Code runs no hook when you press Esc or deny a
-  permission prompt, so the session keeps its last state until the next event. This is why sessions go
-  quiet. Codex reports both, so its sessions show `Stopped` at once.
+- **Esc and denied permissions need Claude Code 2.1.335 or later.** From that version Claude Code
+  reports both, and the session shows `Stopped` at once, as with Codex. Older versions run no hook
+  then, so the session keeps its last state until the next event, or goes quiet (they may also warn
+  that the hook event "Interrupt" is unknown and was ignored; nothing else changes). Installing a newer
+  AgentLine adds this hook on its own.
+- **Approving a permission prompt isn't seen.** The session keeps showing that it needs you while the
+  approved tool runs, until its next step. Claude Code runs no hook on approval.
 
 **Codex**
 
