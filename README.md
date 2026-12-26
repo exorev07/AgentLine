@@ -30,7 +30,25 @@ for you or done, so you can get on with something else and come back when you're
 
 ![A Codex session in Windows Terminal and Claude Code in VS Code work at the same time. The AgentLine widget on the taskbar shows the session that needs attention: amber while Claude Code waits for permission, then the Codex session once Claude Code is done. Hovering opens the panel with every session; clicking a row brings that session's window to the front, switching between Codex and VS Code. Working stretches are sped up](https://github.com/user-attachments/assets/a9a9daa2-f12e-4bd0-88a2-e7689edd0564)
 
-## What you see
+## Features
+
+- **See what each agent is doing:** the current action, the project, the model and how long it's
+  been going, with the session's state on the agent's logo tile.
+- **The session that needs you comes first:** the widget shows the one that most needs you. Hover
+  it to see every session, and rest on one for its folder and what the turn has done so far.
+- **Back to the right tab in one click:** click a session to bring its terminal or VS Code window
+  to the front, on the session's own tab in Windows Terminal, herdr or Orca.
+- **Done stays green until you've seen it:** a finished turn says what it did, such as
+  `Done · Edited invoice.py +2`, and its tile stays green until you've looked at its window.
+- **Notifications when it matters:** when a session needs you and, if you like, when one finishes.
+  None for a session whose window you're already looking at.
+- **At home on the taskbar:** it follows light and dark mode, can be see-through like Windows' own
+  taskbar buttons, shrinks to just a logo on a crowded taskbar, and can sit on every screen's
+  taskbar.
+- **Private:** no account and no usage data. It never reads your conversations or login tokens.
+  [More on privacy](#privacy)
+
+### The state, at a glance
 
 <!-- align="center" on a div is the only way to centre a table on GitHub. The pictures are
      taken at 125% and shown at their 100% size, so they stay sharp on high-DPI screens. -->
@@ -43,22 +61,27 @@ for you or done, so you can get on with something else and come back when you're
 
 </div>
 
-- **The current action:** what the agent is doing, in which project, with which model, and for
-  how long.
-- **Every session in one place:** the widget shows the session that most needs you. Hover it to
-  see the rest.
-- **One click to get back:** click a session to bring its terminal or VS Code window to the front,
-  on the session's own tab in Windows Terminal, herdr or Orca.
-- **Notifications:** hear about it when a session needs you and, if you like, when one finishes.
-- **At home on the taskbar:** it follows your light or dark theme, and can shrink to just a logo.
-- **Private:** no account and no usage data. It never reads your conversations or login tokens.
-  [More on privacy](#privacy)
+A working or waiting session that hasn't changed for 10 minutes goes quiet: its logo turns grey.
+
+### Every session, one hover away
 
 <p align="center">
   <img src="docs/images/flyout-dark.png" width="379" alt="The widget and its hover panel: a Claude Code session that needs permission, in full, then a Codex session editing a file and a finished Antigravity session">
   <br>
-  <sub>Hovering the widget lists every session.</sub>
+  <sub>The session that needs you in full, with its folder and what the turn has done; the rest below.</sub>
 </p>
+
+<details>
+<summary>The settings window</summary>
+<br>
+<p align="center">
+  <img src="docs/images/settings-dark.png" width="600" alt="The settings window: show the widget, start at login, theme, which taskbar the widget is on, its size and its background">
+</p>
+
+Open it from the right-click menu or the tray icon. The [user guide](docs/guide.md#settings) lists
+every setting.
+
+</details>
 
 ## Install
 
