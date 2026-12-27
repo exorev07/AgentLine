@@ -19,7 +19,7 @@ arguments, Codex with `--agent codex`, Antigravity with `--agent antigravity --e
 The hooks are installed together with the app, by the installer or by `install.ps1` in the
 repo root (see [the main README](../README.md#install)). Both put the hook program at
 `%LOCALAPPDATA%\AgentLine\agentline-hook.exe` and have the app add the hook entries to
-`~/.claude/settings.json`, to `~/.codex/hooks.json` when Codex is installed (its folder,
+`~/.claude/settings.json` (or `settings.json` in `CLAUDE_CONFIG_DIR` when that is set), to `~/.codex/hooks.json` when Codex is installed (its folder,
 `CODEX_HOME` or `~/.codex`, exists), and to `~/.gemini/config/hooks.json` when Antigravity is
 installed (`~/.gemini/antigravity`, `antigravity-cli` or `antigravity-ide` exists; not
 `~/.gemini` alone, which Gemini CLI uses too) (`AgentLine.exe --install-hooks`,

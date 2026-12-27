@@ -9,7 +9,7 @@ namespace AgentLine;
 /// <summary>
 /// Adds AgentLine's hook entries to each agent's hook settings, or removes them, leaving every
 /// other setting and every other hook as it is:
-///   Claude Code: ~/.claude/settings.json ("hooks" in its settings)
+///   Claude Code: ~/.claude/settings.json, or in CLAUDE_CONFIG_DIR ("hooks" in its settings)
 ///   Codex:       ~/.codex/hooks.json (or under CODEX_HOME), only when Codex is installed,
 ///                i.e. that folder exists
 ///   Antigravity: ~/.gemini/config/hooks.json, only when one of Antigravity's own folders in
@@ -128,8 +128,15 @@ public static class HookSetup
     public static readonly string HookExe = Path.Combine(ErrorLog.Folder, "agentline-hook.exe");
 #endif
 
-    public static readonly string DefaultSettingsPath = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".claude", "settings.json");
+    /// <summary>
+    /// Claude Code's settings file: in CLAUDE_CONFIG_DIR when that is set (Claude Code then
+    /// keeps its whole config there), else ~/.claude/settings.json.
+    /// </summary>
+    public static string DefaultSettingsPath => Path.Combine(
+        Environment.GetEnvironmentVariable("CLAUDE_CONFIG_DIR") is { Length: > 0 } home
+            ? home
+            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".claude"),
+        "settings.json");
 
     private static string GeminiHome =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".gemini");
@@ -245,7 +252,7 @@ public static class HookSetup
 
     /// <summary>
     /// The settings window's "Add hooks" button: adds AgentLine's hooks for each agent that is
-    /// installed (its folder exists: ~/.claude, CODEX_HOME or ~/.codex, Antigravity's folders
+    /// installed (its folder exists: CLAUDE_CONFIG_DIR or ~/.claude, CODEX_HOME or ~/.codex, Antigravity's folders
     /// in ~/.gemini), e.g. one installed after AgentLine. The same edit the installer makes; a
     /// file already set up isn't touched. Failures are logged to error.log. One result per
     /// agent, by name.
@@ -279,13 +286,11 @@ public static class HookSetup
     /// </summary>
     private static bool Change(Target target, string path, bool install)
     {
-#if AGENTLINE_LINUX
-        // A settings file is often a symlink into a dotfiles folder. Renaming the new file over
-        // the link would replace the link with a plain file, so work on the file it finally
-        // points to: read it, back it up next to it and swap the new one in next to it. The
-        // link itself is left as it is.
+        // A settings file is often a symlink into a dotfiles folder (on Windows too, with
+        // mklink). Renaming the new file over the link would replace the link with a plain file,
+        // so work on the file it finally points to: read it, back it up next to it and swap the
+        // new one in next to it. The link itself is left as it is.
         path = FinalTarget(path);
-#endif
         string text = File.Exists(path) ? File.ReadAllText(path) : "";
         JsonObject settings;
         if (string.IsNullOrWhiteSpace(text))
@@ -344,12 +349,18 @@ public static class HookSetup
     private static bool EditHooks(JsonObject settings, Target target, bool install, string path)
     {
         JsonObject hooks;
+        bool wasNull = settings.ContainsKey("hooks") && settings["hooks"] is null;
+        bool made = false;
         if (settings["hooks"] is JsonObject existing)
             hooks = existing;
         else if (settings["hooks"] is null)
+        {
             settings["hooks"] = hooks = new JsonObject();
+            made = true;
+        }
         else
             throw new InvalidDataException($"\"hooks\" in {path} is not an object; left untouched.");
+        bool wasEmpty = hooks.Count == 0;
 
         // Each entry is put right where it stands rather than all of ours taken out and added
         // again at the end: Codex knows a trusted hook by its event and its place in that
@@ -367,8 +378,15 @@ public static class HookSetup
             foreach (string evt in target.Events)
                 SetOurs(hooks, evt, OurEntry(evt, target));
         }
+        // Left empty: put "hooks" back as it was. Only one this call emptied, or made, goes, so
+        // a user's own "hooks": {} or null isn't edited away when there was nothing to remove.
         if (hooks.Count == 0)
-            settings.Remove("hooks");
+        {
+            if (wasNull)
+                settings["hooks"] = null;
+            else if (made || !wasEmpty)
+                settings.Remove("hooks");
+        }
         return true;
     }
 
@@ -472,7 +490,6 @@ public static class HookSetup
         _ => false,
     };
 
-#if AGENTLINE_LINUX
     // The file a symlink finally points to (through any chain of links, relative ones from the
     // link's own folder), or the path as it is when it isn't a link. A link whose target is
     // missing gives that target, which is then created. A loop throws, so the file is left
@@ -485,6 +502,7 @@ public static class HookSetup
         return info.ResolveLinkTarget(returnFinalTarget: true)?.FullName ?? path;
     }
 
+#if AGENTLINE_LINUX
     // Writes the new settings to the temporary file with the settings file's own permissions.
     // A settings file can hold API keys, so it's often its owner's alone (600); renaming a file
     // made with the default mode (usually 644) over it would open it up. So the temporary file
@@ -528,6 +546,7 @@ public static class HookSetup
         }
 
         bool placed = false;
+        bool removed = false;
         for (int i = 0; i < groups.Count; i++)
         {
             if (groups[i] is not JsonObject group || group["hooks"] is not JsonArray inner || !inner.Any(IsOurs))
@@ -542,14 +561,18 @@ public static class HookSetup
             for (int j = inner.Count - 1; j >= 0; j--)
             {
                 if (IsOurs(inner[j]))
+                {
                     inner.RemoveAt(j);
+                    removed = true;
+                }
             }
             if (inner.Count == 0)
                 groups.RemoveAt(i--);
         }
         if (wanted != null && !placed)
             groups.Add(wanted);
-        if (groups.Count == 0)
+        // An event list left empty goes, but only one emptied here: a user's own empty list stays.
+        if (groups.Count == 0 && removed)
             hooks.Remove(evt);
     }
 

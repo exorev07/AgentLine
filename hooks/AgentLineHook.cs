@@ -131,7 +131,7 @@ static class AgentLineHook
         }
 
         // Session ids are UUIDs; refuse anything that could escape the state folder.
-        if (!Regex.IsMatch(sessionId, "^[A-Za-z0-9_-]{1,128}$")) return;
+        if (!Regex.IsMatch(sessionId, "^[A-Za-z0-9_-]{1,128}\\z")) return;   // \z, not $: $ also matches before a final newline
 
 #if AGENTLINE_LINUX
         // Everything this program creates is for the user alone (folders 700, files 600): home

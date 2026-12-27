@@ -197,6 +197,14 @@ try {
     $before = Get-Content -LiteralPath $file -Raw
     Assert-True 'exit code 0' ((Invoke-Setup remove) -eq 0)
     Assert-True 'file not rewritten' ((Get-Content -LiteralPath $file -Raw) -eq $before)
+    # A user's own empty "hooks", or empty event list, isn't tidied away when nothing of ours was there.
+    foreach ($empty in '{ "hooks": {} }', '{ "hooks": { "Stop": [] } }', '{ "hooks": null }') {
+        Set-Content -LiteralPath $file -Value $empty -Encoding UTF8
+        $before = Get-Content -LiteralPath $file -Raw
+        $backups = (Get-Backups).Count
+        Assert-True "$empty`: exit code 0, not rewritten, no backup" ((Invoke-Setup remove) -eq 0 -and
+            (Get-Content -LiteralPath $file -Raw) -eq $before -and (Get-Backups).Count -eq $backups)
+    }
 
     Write-Host 'Broken files are left alone'
     foreach ($bad in '{ "model": ', '[1, 2]', '{ "hooks": [] }', '{ "hooks": { "Stop": 5 } }') {
