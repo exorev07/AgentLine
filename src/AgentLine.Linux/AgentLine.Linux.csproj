@@ -16,7 +16,7 @@
     <RootNamespace>AgentLine</RootNamespace>
     <DefineConstants>$(DefineConstants);AGENTLINE_LINUX</DefineConstants>
     <!-- The same version as the Windows app (src/AgentLine/AgentLine.csproj); keep them in step. -->
-    <Version>1.6.0</Version>
+    <Version>1.7.0</Version>
     <InvariantGlobalization>true</InvariantGlobalization>
     <!-- The theme files are read as data, not compiled as Avalonia XAML. -->
     <EnableDefaultAvaloniaItems>false</EnableDefaultAvaloniaItems>
