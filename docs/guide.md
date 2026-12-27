@@ -1,9 +1,9 @@
-# AgentLine user guide
+# AgentLine on Windows
 
 Everything about using AgentLine on Windows 11. On Linux, see the [Linux guide](linux.md).
 New here? Start with the [README](../README.md).
 
-- [Installing and updating](#installing-and-updating)
+- [Install and update](#install-and-update)
 - [Reading the widget](#reading-the-widget)
 - [Hover, click and right-click](#hover-click-and-right-click)
 - [Where the widget sits](#where-the-widget-sits)
@@ -14,7 +14,7 @@ New here? Start with the [README](../README.md).
 - [How it works](#how-it-works)
 - [Uninstall](#uninstall)
 
-## Installing and updating
+## Install and update
 
 You need 64-bit Windows 11 and Claude Code, the Codex CLI or the Antigravity CLI. The [README](../README.md#windows-11)
 has the install steps.
@@ -69,7 +69,7 @@ It installs for your Windows account only, and lists all of this before it start
   app and IDE haven't been tried yet, so please
   [say how it goes](https://github.com/exorev07/AgentLine/issues/new?template=bug_report.yml).
 
-### Updating
+### Update
 
 Run a newer installer over the old one, or the [PowerShell command](#the-powershell-command) again.
 Your settings are kept.
@@ -114,9 +114,10 @@ then working, then the most recently finished. Every agent's sessions rank the s
   the current turn). Rest the pointer on another session to see its details.
 - **Click** the widget, or a session in the panel, to bring that session's window to the front:
   Windows Terminal, the classic console or VS Code. In Windows Terminal it also switches to the
-  session's tab, and in [herdr](https://herdr.dev) (the desktop app or herdr in a terminal) to the session's
-  tab and pane (a sub-agent without a pane of its own opens as a peek in the herdr app), and in
-  [Orca](https://github.com/stablyai/orca) to the session's terminal. After a click in the panel it stays open, so you can go through several sessions.
+  session's tab, and in [herdr](https://herdr.dev) (the desktop app or herdr in a terminal) to the
+  session's tab and pane (a subagent without a pane of its own opens as a peek in the herdr app), and in
+  [Orca](https://github.com/stablyai/orca) to the session's terminal. After a click in the panel it
+  stays open, so you can go through several sessions.
 - **Right-click** the widget or the tray icon for the menu: show or hide the widget, start at login,
   settings, the repository, report a bug, view logs and exit.
 
@@ -127,7 +128,7 @@ Left-click it to open the settings.
 
 It sits just left of the tray. With more than one screen, you can put it on another screen's taskbar
 (just left of its clock) or on all of them: see **Show the widget on** in the [settings](#settings).
-It stays visible over the Start menu and hides under fullscreen apps.
+It stays visible over the Start menu and hides under full-screen apps.
 
 **On a crowded taskbar** it shortens the project name, then drops the model, then shows only the logo,
 and hides when even that doesn't fit. The hover panel still has everything. The first time it falls
@@ -252,7 +253,7 @@ notifications through too.
 That's Windows' icon cache. It refreshes when Explorer restarts, or after you sign out and back in.
 </details>
 
-**Something else?** Right-click the widget or tray icon > **View logs**, and attach the log to a
+**Still stuck?** Right-click the widget or tray icon > **View logs**, and attach the log to a
 [bug report](https://github.com/exorev07/AgentLine/issues/new?template=bug_report.yml). It's
 `%LOCALAPPDATA%\AgentLine\error.log`, and has only times, errors and stack traces, with your user folder
 shown as `~`. For questions, use [Discussions](https://github.com/exorev07/AgentLine/discussions).

@@ -109,7 +109,7 @@ name: `Notifier.cs` (notifications), `TrayIcon.cs`, `AppMenu.cs` (the right-clic
 ## Linux (experimental)
 
 The hook (`hooks/linux/`), the app (`src/AgentLine.Linux/`) and `install.sh` (issue #1). Each
-folder's README has the details for developers, docs/linux.md the guide for users. Tried on XFCE
+folder's README has the details for developers; docs/linux.md is the Linux guide for users. Tried on XFCE
 on X11 only.
 
 - **App:** `agentline`, on Avalonia (`Gui/`) with Tmds.DBus.Protocol for notifications. Run with

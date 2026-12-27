@@ -13,7 +13,7 @@ AgentLine for the XFCE panel: much the same widget, session list and notificatio
 
 - [What works where](#what-works-where)
 - [Install](#install)
-- [Using it](#using-it)
+- [Hover, click and right-click](#hover-click-and-right-click)
 - [Waybar, Polybar and other bars](#waybar-polybar-and-other-bars)
 - [Settings](#settings)
 - [Commands](#commands)
@@ -76,8 +76,8 @@ done, it starts AgentLine.
 
 The panel restarts once to load the widget.
 
-**4. Restart any open Claude Code, Codex or Antigravity sessions.** Codex asks once to review the new hooks: choose
-**Trust all**.
+**4. Restart any open Claude Code, Codex or Antigravity sessions.** Codex asks once to review the new
+hooks: choose **Trust all**.
 
 **5. Check that it works.** Start a session and send a prompt: the widget appears in the panel, just left
 of the tray (the panel's notification area), within a second. Until a session is open, the widget is
@@ -102,12 +102,12 @@ Running `install.sh` again is safe. It doesn't add anything twice, and keeps sta
 turned it off. Use `./install.sh -y` to skip the question.
 </details>
 
-## Using it
+## Hover, click and right-click
 
 - **The widget** shows the session that most needs you: the action on line 1; the project, model and time
   on line 2; then `+N` for your other sessions. The logo is coral (Claude Code), periwinkle (Codex)
-  or green (Antigravity) while working, amber while it needs you, and grey when done or quiet. Hover it for a tooltip with every
-  session.
+  or green (Antigravity) while working, amber while it needs you, and grey when done or quiet. Hover it
+  for a tooltip with every session.
 - **Click the widget** to open the session list. Rest the pointer on a session to see its details. Esc, or
   a click elsewhere, closes the list.
 - **Click a session** in the list to bring its terminal or VS Code window to the front (X11 only). When a
@@ -189,8 +189,9 @@ about new versions, choose **Watch > Custom > Releases** on the
   [bar](#waybar-polybar-and-other-bars).
 - **No notifications.** They need a notification service, such as `xfce4-notifyd` on XFCE. Notifications
   for finished turns are off until you turn them on in the settings.
-- **Codex sessions don't appear.** Run `/hooks` in Codex and trust AgentLine's hooks. If you installed Codex
-  after AgentLine, run `agentline --install-hooks`.
+- **Codex sessions don't appear.** Run `/hooks` in Codex and trust AgentLine's hooks (or restart Codex and
+  choose **Trust all** when it asks). If you installed Codex after AgentLine, run
+  `agentline --install-hooks`. A new session shows up with its first prompt.
 - **Antigravity sessions don't appear.** Restart `agy`: it reads its hooks when it starts. If you installed
   Antigravity after AgentLine, run `agentline --install-hooks`. A new session shows up with its first prompt.
 - **The app stopped starting after a .NET change.** It runs on the .NET 10 SDK it was built with. If you
@@ -199,7 +200,7 @@ about new versions, choose **Watch > Custom > Releases** on the
 
 Still stuck? [Report a bug](https://github.com/exorev07/AgentLine/issues/new?template=bug_report.yml) with
 your distribution, desktop, and whether it's X11 or Wayland. The log is
-`~/.local/share/AgentLine/error.log`. The [limits of the agents' own hooks](guide.md#known-limitations)
+`~/.local/share/AgentLine/error.log`. The [limits of the agents' own hooks](guide.md#known-limitations) (in the Windows guide)
 are the same as on Windows.
 
 ## What's missing compared to Windows

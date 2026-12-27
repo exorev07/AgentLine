@@ -19,7 +19,7 @@
   &nbsp;·&nbsp;
   <a href="#linux-experimental"><b>Install on Linux</b></a>
   &nbsp;·&nbsp;
-  <a href="docs/guide.md">User guide</a>
+  <a href="docs/guide.md">Windows guide</a>
   &nbsp;·&nbsp;
   <a href="https://github.com/exorev07/AgentLine/discussions">Ask a question</a>
 </p>
@@ -84,7 +84,7 @@ A working or waiting session that hasn't changed for 10 minutes goes quiet: its 
   <img src="docs/images/settings-dark.png" width="600" alt="The settings window: show the widget, start at login, theme, which taskbar the widget is on, its size and its background">
 </p>
 
-Open it from the right-click menu or the tray icon. The [user guide](docs/guide.md#settings) lists
+Open it from the right-click menu or the tray icon. The [Windows guide](docs/guide.md#settings) lists
 every setting.
 
 </details>
@@ -128,7 +128,7 @@ AgentLine works with these agents:
 Wondering what it changes on your PC? The app, a small hook program and AgentLine's own entries in
 your agents' settings, each backed up first: see
 [what the installer changes](docs/guide.md#what-the-installer-changes). The
-[user guide](docs/guide.md) also covers updating, settings, [troubleshooting](docs/guide.md#troubleshooting)
+[Windows guide](docs/guide.md) also covers updating, settings, [troubleshooting](docs/guide.md#troubleshooting)
 and [uninstalling](docs/guide.md#uninstall).
 
 ### Linux (experimental)
@@ -205,7 +205,7 @@ See all [known limitations](docs/guide.md#known-limitations) and
 
 | I want to... | Read |
 |---|---|
-| Use AgentLine on Windows, change settings or fix a problem | [User guide](docs/guide.md) |
+| Use AgentLine on Windows, change settings or fix a problem | [Windows guide](docs/guide.md) |
 | Install and use AgentLine on Linux | [Linux guide](docs/linux.md) |
 | Build it, test it or send a change | [Contributing](CONTRIBUTING.md) |
 | Know what the hooks record, and the file format | [Hooks](hooks/README.md) |
