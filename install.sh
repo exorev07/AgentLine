@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Installs (or removes) AgentLine on Linux from source: its hooks for Claude Code and Codex and
+# Installs (or removes) AgentLine on Linux from source: its hooks for Claude Code, Codex and Antigravity and
 # the agentline command. The Linux counterpart of install.ps1.
 #
 #   1. Builds the hook (hooks/linux: the .NET 10 SDK compiles it ahead of time to one native
@@ -13,9 +13,10 @@
 #      a reinstall keeps it off if you turned it off) and is started at the end, taking over
 #      from one already running. An "AgentLine" entry in the applications menu opens its
 #      settings (~/.local/share/applications/agentline.desktop).
-#   3. Adds AgentLine's hook entries to ~/.claude/settings.json and, when Codex is installed
-#      (CODEX_HOME or ~/.codex exists), to ~/.codex/hooks.json, leaving every other setting
-#      and every other hook as it is. The app does this (agentline --install-hooks, see
+#   3. Adds AgentLine's hook entries to ~/.claude/settings.json, when Codex is installed
+#      (CODEX_HOME or ~/.codex exists) to ~/.codex/hooks.json, and when Antigravity is
+#      installed (~/.gemini/antigravity, antigravity-cli or antigravity-ide exists) to
+#      ~/.gemini/config/hooks.json, leaving every other setting and every other hook as it is. The app does this (agentline --install-hooks, see
 #      src/AgentLine/HookSetup.cs), the same code as on Windows. When a file changes, the
 #      original is backed up next to it first (<file>.agentline-backup-<time>); when
 #      AgentLine's hooks are already in place it is left alone. A settings file that is a
@@ -33,11 +34,16 @@
 #                            (hook, app, settings and session state).
 #                            The .agentline-backup-* copies next to the settings files are kept.
 #   -y, --yes                Don't ask for confirmation.
-#   --settings-path FILE     Claude Code settings file to edit. Defaults to
-#                            ~/.claude/settings.json; mainly for testing.
+#   --settings-path FILE     Claude Code settings file to edit. Defaults to settings.json in
+#                            CLAUDE_CONFIG_DIR or ~/.claude; mainly for testing.
 #   --codex-hooks-path FILE  Codex hooks file to edit. Defaults to hooks.json in CODEX_HOME or
 #                            ~/.codex; mainly for testing. Only edited when its folder exists
 #                            (install) or the file exists (uninstall).
+#   --antigravity-hooks-path FILE
+#                            Antigravity hooks file to edit. Defaults to
+#                            ~/.gemini/config/hooks.json; mainly for testing. Only edited when
+#                            Antigravity is installed (one of its folders two levels up)
+#                            or the file exists (uninstall).
 # Environment: DOTNET=/path/to/dotnet for a dotnet that isn't on PATH.
 #
 #   ./install.sh
@@ -48,14 +54,16 @@ here=$(cd "$(dirname "$0")" && pwd)
 
 uninstall=0
 yes=0
-settings_path=$HOME/.claude/settings.json
+settings_path=${CLAUDE_CONFIG_DIR:-$HOME/.claude}/settings.json
 codex_hooks_path=${CODEX_HOME:-$HOME/.codex}/hooks.json
+antigravity_hooks_path=$HOME/.gemini/config/hooks.json
 while [ $# -gt 0 ]; do
     case $1 in
         --uninstall) uninstall=1 ;;
         -y | --yes) yes=1 ;;
         --settings-path) settings_path=${2:?--settings-path needs a file}; shift ;;
         --codex-hooks-path) codex_hooks_path=${2:?--codex-hooks-path needs a file}; shift ;;
+        --antigravity-hooks-path) antigravity_hooks_path=${2:?--antigravity-hooks-path needs a file}; shift ;;
         -h | --help) sed -n '2,/^$/s/^# \{0,1\}//p' "$0"; exit 0 ;;
         *) echo "Unknown option: $1 (see the top of install.sh)" >&2; exit 2 ;;
     esac
@@ -101,17 +109,39 @@ codex_applies() {
     if [ "$1" = install ]; then [ -d "$(dirname "$codex_hooks_path")" ]; else [ -e "$codex_hooks_path" ]; fi
 }
 
-# The hook files this run edits, for the messages.
+# Whether to edit Antigravity's hooks file: when Antigravity is installed (one of the folders
+# its CLI, app or IDE keep in ~/.gemini, two levels above config/hooks.json), or, to remove,
+# when the file is there. The same rule as HookSetup.cs uses on its own.
+antigravity_applies() {
+    if [ "$1" = install ]; then
+        local gemini_home
+        gemini_home=$(dirname "$(dirname "$antigravity_hooks_path")")
+        [ -d "$gemini_home/antigravity" ] || [ -d "$gemini_home/antigravity-cli" ] \
+            || [ -d "$gemini_home/antigravity-ide" ]
+    else
+        [ -e "$antigravity_hooks_path" ]
+    fi
+}
+
+# The hook files this run edits, for the messages: "a", "a and b" or "a, b and c".
 hook_files() {
-    if codex_applies "$1"; then echo "$settings_path and $codex_hooks_path"; else echo "$settings_path"; fi
+    local files=("$settings_path")
+    if codex_applies "$1"; then files+=("$codex_hooks_path"); fi
+    if antigravity_applies "$1"; then files+=("$antigravity_hooks_path"); fi
+    case ${#files[@]} in
+        1) echo "${files[0]}" ;;
+        2) echo "${files[0]} and ${files[1]}" ;;
+        *) echo "${files[0]}, ${files[1]} and ${files[2]}" ;;
+    esac
 }
 
 # Runs the app to add or remove the hooks (HookSetup.cs). Naming the files makes the app edit
-# only those, so Codex's is passed only when it applies. On failure the reason is in error.log.
+# only those, so Codex's and Antigravity's are passed only when they apply. On failure the reason is in error.log.
 hook_setup() {
     local exe=$1 mode=$2
     local args=("--$mode-hooks" --settings-path "$settings_path")
     if codex_applies "$mode"; then args+=(--codex-hooks-path "$codex_hooks_path"); fi
+    if antigravity_applies "$mode"; then args+=(--antigravity-hooks-path "$antigravity_hooks_path"); fi
     DOTNET_ROOT=$dotnet_root "$exe" "${args[@]}"
 }
 
@@ -141,7 +171,7 @@ confirm() {
 
 if [ $uninstall -eq 1 ]; then
     hooks_there=0
-    for f in "$settings_path" "$codex_hooks_path"; do
+    for f in "$settings_path" "$codex_hooks_path" "$antigravity_hooks_path"; do
         if [ -f "$f" ] && grep -qF agentline-hook "$f"; then hooks_there=1; fi
     done
     panel_widget=0
@@ -198,7 +228,7 @@ if [ $uninstall -eq 1 ]; then
     rm -f -- "$autostart_file" "$app_menu_file"
     rm -rf -- "$font_dir" "$cache_dir"
     rm -rf -- "$install_dir"
-    echo 'Done. Restart any running Claude Code or Codex sessions.'
+    echo 'Done. Restart any running Claude Code, Codex or Antigravity sessions.'
     exit 0
 fi
 
@@ -287,11 +317,16 @@ if [ $make_launcher -eq 1 ]; then
         echo "$launcher_mark"
         echo "# Runs agentline from $app_dir on the .NET runtime it was built with."
         echo '# The panel widget asks for "status --genmon" every second. While AgentLine runs it'
-        echo '# keeps the answer ready (in memory, $XDG_RUNTIME_DIR), so print that. With no fresh'
-        echo '# answer AgentLine is not running: show nothing. Neither starts .NET. In a terminal'
-        echo '# the command always runs.'
-        echo 'if [ "$#" -eq 2 ] && [ "$1" = status ] && [ "$2" = --genmon ] && [ -n "${XDG_RUNTIME_DIR:-}" ] && [ ! -t 1 ]; then'
-        echo '    f=$XDG_RUNTIME_DIR/agentline/genmon.txt'
+        echo '# keeps the answer ready (in memory, $XDG_RUNTIME_DIR, or its data folder without one),'
+        echo '# so print that. With no fresh answer AgentLine is not running: show nothing. Neither'
+        echo '# starts .NET. In a terminal the command always runs.'
+        echo 'if [ "$#" -eq 2 ] && [ "$1" = status ] && [ "$2" = --genmon ] && [ ! -t 1 ]; then'
+        echo '    # The same folder the app picks (Instance.SocketPath, and .NET'"'"'s data folder).'
+        echo '    case ${XDG_RUNTIME_DIR:-} in'
+        echo '        /*) f=$XDG_RUNTIME_DIR/agentline/genmon.txt ;;'
+        echo '        *) case ${XDG_DATA_HOME:-} in /*) d=$XDG_DATA_HOME ;; *) d=$HOME/.local/share ;; esac'
+        echo '           f=$d/AgentLine/run/genmon.txt ;;'
+        echo '    esac'
         echo '    if [ -n "$(find "$f" -newermt "3 seconds ago" 2> /dev/null)" ]; then cat "$f"; else echo "<txt></txt>"; fi'
         echo '    exit 0'
         echo 'fi'
@@ -322,8 +357,11 @@ if [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
 fi
 
 echo 'Installed AgentLine.'
-if [ $started -eq 1 ]; then echo 'Started AgentLine. It starts at login (turn that off in its menu or settings).'; fi
-echo 'New Claude Code and Codex sessions will pick up the hooks (restart running ones).'
+if [ $started -eq 1 ]; then
+    if [ $login = on ]; then echo 'Started AgentLine. It starts at login (turn that off in its menu or settings).'
+    else echo "Started AgentLine. It doesn't start at login (turn that on in its menu or settings)."; fi
+fi
+echo 'New Claude Code, Codex and Antigravity sessions will pick up the hooks (restart running ones).'
 if codex_applies install; then echo 'Codex asks once to trust the new hooks: choose Trust all.'; fi
 echo "State files appear in: $install_dir/state"
 # The command to type for the tips below. Plain agentline only when this terminal finds the

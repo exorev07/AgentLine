@@ -10,8 +10,8 @@ namespace AgentLine;
 /// Generic Monitor plugin, see Genmon.cs), the tray icon with its menu, the hover panel,
 /// notifications and the settings (Gui/). With arguments, a command:
 ///   agentline --install-hooks | --remove-hooks
-///       Adds or removes AgentLine's entries in ~/.claude/settings.json and, when Codex is
-///       installed, ~/.codex/hooks.json (HookSetup: backups, other hooks kept, a file that isn't
+///       Adds or removes AgentLine's entries in ~/.claude/settings.json and, when Codex or
+///       Antigravity is installed, ~/.codex/hooks.json / ~/.gemini/config/hooks.json (HookSetup: backups, other hooks kept, a file that isn't
 ///       valid JSON left alone). Exit code 0, or 1 with the reason in error.log.
 ///   agentline status [--json | --genmon]
 ///       The sessions in the widget's order (SessionState.Ordered) with what the widget shows,
@@ -95,7 +95,7 @@ public static class Program
             return 1;
         }
 
-        Console.Error.WriteLine("Usage: agentline [--install-hooks | --remove-hooks | status [--json | --genmon] | flyout | settings | --exit | --start-at-login on|off]");
+        Console.Error.WriteLine("Usage: agentline [--install-hooks | --remove-hooks | status [--json | --genmon] | flyout | settings | --exit | --start-at-login on|off | --app-menu-entry on|off | panel-widget add|remove | focus <pid> [--dry-run]]");
         return 2;
     }
 

@@ -1,7 +1,8 @@
 # Security
 
-AgentLine runs on your own computer, reads only the state files its hook writes, and makes one
-network call (the daily update check, which you can turn off). It never reads an agent's
+AgentLine runs on your own computer, reads the state files its hook writes, changes only its own
+entries in the agents' hook settings, and makes one network call (the Windows app's daily update
+check, which you can turn off; the Linux app makes none). It never reads an agent's
 credentials, cookies or transcripts. If you find a way it falls short of that, or any other
 security problem, please tell me privately.
 

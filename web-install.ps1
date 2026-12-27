@@ -16,6 +16,18 @@
 
     $repo = 'exorev07/AgentLine'
 
+    # AgentLine installs for one Windows account and needs no admin rights. From a window run
+    # as administrator the installer, and the AgentLine it starts, would run as administrator
+    # too, and in another account's window everything would go into that account instead.
+    $me = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
+    if ($me.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+        Write-Warning ('This PowerShell window is running as administrator. AgentLine needs no admin ' +
+            'rights and installs for the account that runs it: a normal PowerShell window is recommended.')
+        # A window that can't ask (-NonInteractive) counts as no.
+        $answer = try { Read-Host 'Install from this window anyway? (y/N)' } catch { '' }
+        if ($answer -notmatch '^\s*y') { Write-Host 'Nothing was installed.'; return }
+    }
+
     Write-Host 'Finding the latest AgentLine release...'
     $release = Invoke-RestMethod "https://api.github.com/repos/$repo/releases/latest" -UseBasicParsing
     $tag = $release.tag_name
@@ -55,7 +67,7 @@
 
         # Inno Setup's exit codes: 2 and 5 mean the user cancelled.
         if ($process.ExitCode -eq 0) {
-            Write-Host "AgentLine $($tag.Substring(1)) is installed. Restart any Claude Code or Codex sessions that are open."
+            Write-Host "AgentLine $($tag.Substring(1)) is installed. Restart any Claude Code, Codex or Antigravity sessions that are open."
         }
         elseif ($process.ExitCode -in 2, 5) { Write-Host 'Installation cancelled.' }
         else { throw "The installer stopped with exit code $($process.ExitCode)." }

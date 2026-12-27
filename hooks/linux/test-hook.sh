@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Builds the Linux hook (hooks/linux/agentline-hook.csproj), runs it against sample Claude Code
-# and Codex events and checks the state files it writes: the scenarios of hooks/test-hook.ps1,
-# plus payloads shaped like the ones Claude Code and Codex sent on Linux (made-up values).
+# Builds the Linux hook (hooks/linux/agentline-hook.csproj), runs it against sample Claude Code,
+# Codex and Antigravity events and checks the state files it writes: the scenarios of hooks/test-hook.ps1,
+# plus payloads shaped like the ones Claude Code and Codex sent on Linux and agy sent on Windows
+# (made-up values).
 # Uses a temporary state folder, so it never touches real state.
 #
 #   hooks/linux/test-hook.sh                 build, then test
@@ -330,6 +331,20 @@ send "\"hook_event_name\":\"StopFailure\",\"error\":\"server_error\",\"prompt_id
 check 'long API error cut to 120 chars' is_true 'len(s["action"]) == 120 and s["action"].startswith("API error: x")'
 send '"hook_event_name":"SessionEnd","reason":"exit"'
 
+# Interrupt (Claude Code 2.1.335+): a denied permission prompt or Esc ends the turn.
+send '"hook_event_name":"UserPromptSubmit","prompt":"delete it","prompt_id":"p6"'
+send '"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"rm x"}'
+send '"hook_event_name":"PermissionRequest","tool_name":"Bash","tool_input":{"command":"rm x"}'
+check_state 'permission prompt -> needs you' needs_you 'Needs permission'
+send '"hook_event_name":"Interrupt","source":"user","reason":"permission_denied","via":"terminal"'
+check_state 'denied -> stopped' idle Stopped
+check 'no wait after a denial' is_true '"needs_you_since" not in s'
+send '"hook_event_name":"UserPromptSubmit","prompt":"go on","prompt_id":"p7"'
+check_state 'prompt after a denial -> working' working Thinking
+send '"hook_event_name":"Interrupt","source":"user","reason":"stop","via":"terminal"'
+check_state 'Esc -> stopped' idle Stopped
+send '"hook_event_name":"SessionEnd","reason":"exit"'
+
 # Stats for the hover panel: tool calls and distinct edited files this turn, and the mode.
 send '"hook_event_name":"SessionStart","source":"startup"'
 check 'new session: no tool calls, no files' is_true 's["turn_tool_calls"] == 0 and len(s["turn_files"]) == 0'
@@ -510,8 +525,10 @@ send '"hook_event_name":"PostModelRequest","turn_id":"t1","model":"gpt-6.3-astra
 send '"hook_event_name":"PermissionRequest","turn_id":"t1","model":"gpt-6.3-astra","tool_name":"Bash","tool_input":{"command":"curl https://example.com"}'
 check_state 'codex: permission request -> needs you' needs_you 'Needs permission'
 check 'codex: wait start recorded' is_true '"needs_you_since" in s'
-send '"hook_event_name":"PreModelRequest","turn_id":"t1","model":"gpt-6.3-astra","kind":"sampling"'
-check_state 'codex: model request never clears a wait' needs_you 'Needs permission'
+send '"hook_event_name":"PreModelRequest","turn_id":"t1","model":"gpt-6.3-astra","kind":"background_compaction"'
+check_state 'codex: background compaction leaves a wait' needs_you 'Needs permission'
+send '"hook_event_name":"PreModelRequest","turn_id":"t1","model":"gpt-6.3-astra","kind":"sampling","agent_id":"a1","agent_type":"worker"'
+check_state 'codex: a sub-agent model request leaves a wait' needs_you 'Needs permission'
 send '"hook_event_name":"UserPromptSubmit","prompt":"also","turn_id":"t1","model":"gpt-6.3-astra"'
 check_state 'codex: mid-turn message (same turn id) changes nothing' needs_you 'Needs permission'
 check 'codex: mid-turn message keeps the clock' eq "$(val 's["turn_started_at"]')" "$turn"
@@ -519,6 +536,18 @@ send '"hook_event_name":"PostToolUse","turn_id":"t1","model":"gpt-6.3-astra","to
 check_state 'codex: approved tool finished -> working' working 'Running curl https://example.com'
 send '"hook_event_name":"PostToolUse","turn_id":"t1","model":"gpt-6.3-astra","tool_name":"Bash","tool_input":{"command":"ls"},"tool_response":"ok"'
 check_state 'codex: other tool results change nothing' working 'Running curl https://example.com'
+
+# A long approved command: Codex calls the model ~10 s in, before PostToolUse. And a request
+# Codex's own reviewer rejects: no tool runs, the next model call is the only sign.
+send '"hook_event_name":"PreToolUse","turn_id":"t1","model":"gpt-6.3-astra","tool_name":"Bash","tool_input":{"command":"sleep 20"}'
+send '"hook_event_name":"PermissionRequest","turn_id":"t1","model":"gpt-6.3-astra","tool_name":"Bash","tool_input":{"command":"sleep 20"}'
+send '"hook_event_name":"PreModelRequest","turn_id":"t1","model":"gpt-6.3-astra","kind":"sampling","attempt_number":1'
+check_state 'codex: model request after a permission request ends the wait' working Thinking
+check 'codex: no wait left' is_true '"needs_you_since" not in s'
+send '"hook_event_name":"PostToolUse","turn_id":"t1","model":"gpt-6.3-astra","tool_name":"Bash","tool_input":{"command":"sleep 20"},"tool_response":"ok"'
+check_state 'codex: its PostToolUse then changes nothing' working Thinking
+send '"hook_event_name":"PreModelRequest","turn_id":"t1","model":"gpt-6.3-astra","kind":"sampling"'
+check_state 'codex: a model request while working changes nothing' working Thinking
 
 send '"hook_event_name":"Stop","turn_id":"t1","model":"gpt-6-luna","last_assistant_message":"All done"'
 check_state 'codex: stop -> done' idle Done
@@ -670,10 +699,94 @@ send '"hook_event_name":"SessionEnd","reason":"other"'
 hook_args=(--agent claude-code)
 file=$plain_file
 send '"hook_event_name":"UserPromptSubmit","prompt":"hi"'
-send '"hook_event_name":"Interrupt"'
 send '"hook_event_name":"PostModelRequest","status":"failed"'
 check_state 'claude code ignores Codex-only events (--agent claude-code works too)' working Thinking
 send '"hook_event_name":"SessionEnd","reason":"exit"'
+
+# ---------------------------------------------------------------- Antigravity
+# Antigravity's CLI runs "--agent antigravity --event <Event>": camelCase payloads, the tool in
+# toolCall (shaped like agy 1.6.4's on Windows; made-up values). It must print an answer.
+echo 'Antigravity'
+cid=aaaaaaaa-1111-2222-3333-444444444444
+child=bbbbbbbb-1111-2222-3333-444444444444
+file=$state_dir/antigravity-$cid.json
+agy_out=$work/agy-out
+# send_agy EVENT FIELDS [CONVERSATION [ROOT]]
+send_agy() {
+    local conv=${3:-$cid}
+    printf '{"conversationId":"%s","rootConversationId":"%s","cwd":"%s","workspacePaths":["%s"],"modelName":"gemini-helium-low","lastUserInput":"secret prompt text","transcriptPath":"/home/someone/ignored.jsonl","hookEventName":"%s"%s}' \
+        "$conv" "${4:-$conv}" "$cwd" "$cwd" "$1" "${2:+,$2}" | "$hook" --agent antigravity --event "$1" > "$agy_out"
+    local rc=$?
+    if [ $rc -ne 0 ]; then echo "hook exited with $rc"; exit 1; fi
+}
+agy_stop() { echo '"executionNum":0,"terminationReason":"'"$1"'","error":"'"${3:-}"'","fullyIdle":'"${2:-true}"',"continuationActive":false'; }
+
+send_agy PreToolUse '"toolCall":{"id":"c1","name":"read_file","args":{"Path":"/work/my-project/a.py"}}'
+check 'agy: PreToolUse prints allow' eq "$(cat "$agy_out")" '{"decision":"allow"}'
+rm -f "$file"
+check 'agy: garbage input still prints allow' eq "$(echo 'not json' | "$hook" --agent antigravity --event PreToolUse)" '{"decision":"allow"}'
+check 'agy: other events print {}' eq "$(echo '' | "$hook" --agent antigravity --event Stop)" '{}'
+
+export AGENTLINE_PROCESS_NAMES=$me_comm
+send_agy SessionStart ''
+check_state 'agy: session start -> idle, ready' idle Ready
+check 'agy: agent, model, project' is_true 's["agent"] == "antigravity" and s["model"] == "gemini-helium-low" and s["project"] == "my-project"'
+check 'agy: records the process id' eq "$(val 's["agent_pid"]')" $$
+check 'agy: prompt text and transcript path not stored' eq "$(grep -c 'secret\|ignored' "$file")" 0
+send_agy PreInvocation '"invocationNum":0'
+check_state 'agy: first model call -> working' working Thinking
+turn=$(val 's["turn_started_at"]')
+send_agy PreToolUse '"toolCall":{"id":"c2","name":"edit_file","args":{"Path":"/work/my-project/src/app.py","Target":"a","Replacement":"b"}}'
+check_state 'agy: edit_file' working 'Editing app.py'
+send_agy PreToolUse '"toolCall":{"id":"c3","name":"run_command","args":{"CommandLine":"python3 -m unittest","toolSummary":"Run unit tests"}}'
+check_state 'agy: run_command with its summary' working 'Run unit tests'
+send_agy PreInvocation '"invocationNum":1'
+check_state 'agy: a later model call changes nothing' working 'Run unit tests'
+send_agy PreToolUse '"toolCall":{"id":"c4","name":"ask_question","args":{"questions":[{"question":"Which?"}]}}'
+check_state 'agy: ask_question -> needs you' needs_you 'Has a question'
+send_agy PostToolUse '"toolCall":{"id":"c4","name":"ask_question","args":{}},"result":"the answer","error":""'
+check_state 'agy: question answered -> working' working Thinking
+send_agy PreToolUse '"toolCall":{"id":"c5","name":"invoke_subagent","args":{"Prompt":"secret","Role":"README Reader"}}'
+send_agy Stop "$(agy_stop NO_TOOL_CALL false)"
+check_state 'agy: a Stop while a subagent runs keeps working' working 'Agent: README Reader'
+send_agy SessionStart '' "$child" "$cid"
+send_agy PreToolUse '"toolCall":{"id":"c6","name":"read_file","args":{"Path":"/work/my-project/README.md"}}' "$child" "$cid"
+check 'agy: a subagent gets no file of its own' test ! -e "$state_dir/antigravity-$child.json"
+check_state 'agy: subagent tool shows on the session' working 'Reading README.md'
+send_agy Stop "$(agy_stop NO_TOOL_CALL)" "$child" "$cid"
+send_agy PreInvocation '"invocationNum":0'
+check 'agy: session resumes after its subagent in the same turn' is_true 's["turn_started_at"] == "'"$turn"'" and s["turn_tool_calls"] == 5'
+send_agy Stop "$(agy_stop NO_TOOL_CALL)"
+check_state 'agy: stop -> done' idle Done
+# The session's last Stop not final, the subagent's Stop the turn's last event: that ends it.
+send_agy PreInvocation '"invocationNum":0'
+send_agy Stop "$(agy_stop NO_TOOL_CALL false)"
+send_agy Stop "$(agy_stop NO_TOOL_CALL)" "$child" "$cid"
+check_state 'agy: a subagent Stop ends a turn that waits only for it' idle Done
+# The other way round: the subagent's Stop first, then the session's still says fullyIdle false.
+send_agy PreInvocation '"invocationNum":0'
+send_agy Stop "$(agy_stop NO_TOOL_CALL)" "$child" "$cid"
+check_state 'agy: subagent done while the session works: no change yet' working Thinking
+send_agy Stop "$(agy_stop NO_TOOL_CALL false)"
+check_state 'agy: then the session Stop counts as final' idle Done
+# A subagent killed in /agents fires nothing: the next prompt, a while later, is a new turn.
+send_agy PreInvocation '"invocationNum":0'
+send_agy PreToolUse '"toolCall":{"name":"invoke_subagent","args":{"Role":"Sleeper"}}'
+send_agy Stop "$(agy_stop NO_TOOL_CALL false)"
+sed -i 's/"updated_at":"[^"]*"/"updated_at":"2026-01-01T00:00:00.000Z"/' "$file"
+send_agy PreInvocation '"invocationNum":0'
+check 'agy: next prompt after a killed subagent -> new turn' is_true 's["state"] == "working" and s["turn_tool_calls"] == 0'
+send_agy Stop "$(agy_stop ERROR true 'quota exceeded')"
+check_state 'agy: error -> API error' needs_you 'API error: quota exceeded'
+send_agy Stop "$(agy_stop MAX_INVOCATIONS)"
+check_state 'agy: step limit' needs_you 'Stopped: step limit reached'
+send_agy Stop "$(agy_stop USER_CANCELED)"
+check_state 'agy: cancelled -> stopped' idle Stopped
+# /new: a new conversation in the same agy drops the old one.
+send_agy SessionStart '' cccccccc-1111-2222-3333-444444444444
+check 'agy: a new conversation in the same agy drops the old one' test ! -e "$file" -a -e "$state_dir/antigravity-cccccccc-1111-2222-3333-444444444444.json"
+unset AGENTLINE_PROCESS_NAMES
+rm -f "$state_dir"/antigravity-*.json
 
 hook_args=(--agent codex)
 file=$state_dir/codex-$sid.json

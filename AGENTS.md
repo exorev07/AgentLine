@@ -12,23 +12,27 @@ fix).
 
 A Windows 11 taskbar widget that shows the live state of coding agent sessions: working /
 needs you / idle, the current action, project, model and elapsed time. C# / WPF on .NET 10.
-Claude Code and Codex are supported; other coding agents (Gemini CLI, Antigravity, ...) are
-planned, each through the hook writing the same state files. Keep the app agent-neutral:
+Claude Code, Codex and the Antigravity CLI are supported; other coding agents (Gemini CLI, ...)
+are planned, each through the hook writing the same state files. Keep the app agent-neutral:
 anything specific to one tool belongs in the hook, not the app. The app knows only each
-agent's name, logo and working colour (`Agents.cs`).
+agent's name, logos and (Linux) working colour (`Agents.cs`).
 
 ## Architecture
 
-- **Data:** the agents' hooks run `agentline-hook.exe` (Codex with `--agent codex`), which
-  writes `%LOCALAPPDATA%\AgentLine\state\<session_id>.json` (Codex: `codex-<session_id>.json`);
-  the app watches that folder (`SessionStore.cs`). That folder is the only thing the hook and
-  the app share. `HookSetup.cs` adds the entries to `~/.claude/settings.json` and, when Codex
-  is installed, `~/.codex/hooks.json`. It recognises its own entries by their command, so
-  never change any agent's hook command: existing installs would be left with two entries
-  until they reinstall (and Codex would ask to trust them again, see below).
+- **Data:** the agents' hooks run `agentline-hook.exe` (Codex with `--agent codex`, Antigravity
+  with `--agent antigravity --event <Event>`), which writes
+  `%LOCALAPPDATA%\AgentLine\state\<session_id>.json` (Codex: `codex-<session_id>.json`,
+  Antigravity: `antigravity-<conversationId>.json`); the app watches that folder
+  (`SessionStore.cs`). That folder is the only thing the hook and the app share. `HookSetup.cs`
+  adds the entries to `~/.claude/settings.json` and, when installed, Codex's
+  `~/.codex/hooks.json` and Antigravity's `~/.gemini/config/hooks.json` (its own group,
+  `agentline`). It recognises its own entries by their command, so
+  never change any agent's hook command: Codex would ask to trust it again (see below),
+  and existing installs keep the old command until they reinstall.
 - **Hooks used, Claude Code:** SessionStart, UserPromptSubmit, PreToolUse, PermissionRequest,
-  Notification, Stop, StopFailure, PostModelSwitch, SessionEnd. No hook fires on Esc or a
-  denied permission prompt, which is why a session goes "quiet" after a while without updates.
+  Notification, Stop, StopFailure, Interrupt, PostModelSwitch, SessionEnd. Interrupt (Esc or a
+  denied permission prompt) needs Claude Code 2.1.335+; no hook fires on approving a prompt or
+  on a crash, which is why a session goes "quiet" after a while without updates.
 - **Hooks used, Codex:** SessionStart, UserPromptSubmit, PreToolUse, PermissionRequest,
   PostToolUse, PreModelRequest, PostModelRequest, Stop, Interrupt, SessionEnd. Codex runs hook
   commands with PowerShell, and asks the user to trust each hook entry again whenever it
@@ -36,6 +40,13 @@ agent's name, logo and working colour (`Agents.cs`).
   shared background daemon, not in the session's terminal, so the hook finds the terminal's
   `codex.exe` by elimination (`FindCodexProcess`; hooks/README.md). Test with real processes,
   not only fake state files: fakes have no process tree.
+- **Hooks used, Antigravity (CLI `agy`):** SessionStart, PreInvocation, PreToolUse, PostToolUse,
+  Stop (it loads only these and PostInvocation). Its hooks run through cmd.exe, so the command
+  starts with `call` (a leading quote can be stripped). It wants JSON on stdout from every hook:
+  the hook prints `{"decision":"allow"}` for PreToolUse and `{}` otherwise, first thing, as old
+  builds blocked the tool otherwise. No permission, Esc or session-end event; subagents are
+  conversations of their own, folded into the session's file (hooks/README.md). The app and
+  IDE are untested.
 - **Widget:** a borderless window made a child of the taskbar (`Shell_TrayWnd`), placed just
   left of the tray (`MainWindow.xaml.cs`, `Taskbar.cs`, `TaskbarRoom.cs`). Windows 11 has no
   deskband API, so this is the only way. Its place is re-checked every second, but it's moved
@@ -69,7 +80,25 @@ agent's name, logo and working colour (`Agents.cs`).
   JetBrains Mono (`MonospaceLineTwo`). Clicking focuses the
   session's window (`TerminalWindow.cs`) and, in Windows Terminal, selects its tab: the tab
   whose name is the session's console title, via UI Automation off the UI thread, only when
-  exactly one tab matches. Clicking a flyout entry leaves the flyout open (it's topmost, so
+  exactly one tab matches. In herdr the agent is a child of a windowless herdr process, so
+  `Herdr.cs` brings up herdr's own window and, off the UI thread, runs herdr's tools to find
+  the pane holding the agent's process and show it: herdr in a terminal (`herdr.exe` server;
+  `pane list` + `pane process-info`, then `agent focus`, else `tab focus`) and herdr-app
+  (`herdr-core.exe`; `ls` + `get`, then `herdr-app do agent.focus --terminal`, else
+  `pane.focus`). Of several herdr-in-a-terminal windows, the ones whose command line names the
+  server's session come first (`Herdr.WindowProcesses`; the server's own command line names none, so
+  its session is learned from the client that started it or from herdr's answers, and until then a
+  click waits for herdr before bringing up a window). Notifications skip a session whose window is in front (`TerminalWindow.IsInFront`,
+  off the UI thread), and so does a finished turn's green tile (`DoneSeen`, saved in `done-seen.txt` in
+  AgentLine's folder); in Windows Terminal only while it shows the session's tab (by title, as a
+  click selects it), for herdr only while herdr shows the session's tab (`Herdr.IsShowing`), as
+  one herdr window holds all its sessions. In Orca the agent's parents end at Orca's terminal host,
+  which outlives Orca's window, so `TerminalWindow.OrcaWindow` brings up any Orca window and, off the UI
+  thread, `Orca.cs` switches Orca to the terminal whose title is the session's console title (Orca's
+  CLI gives no process ids), only when exactly one matches. Other programs' tools run through
+  `ExternalTool.RunJson`, which gives them their own empty input: after borrowing a console, AgentLine's
+  inherited input is a dead handle that Orca's CLI refuses to start with.
+  Clicking a flyout entry leaves the flyout open (it's topmost, so
   the window comes up behind it); clicking the widget closes it. The flyout stays open while
   the mouse is over the widget, the flyout or the gap straight between them
   (`OverBoxOrFlyout`); it slides in and fades out frame by frame on `FrameClock`, like the
@@ -130,9 +159,10 @@ values only in the repo), then:
 - **Hook setup:** a target in `HookSetup.cs` (only when the agent is installed), a snippet
   file in `hooks/`, tests in `installer/test-hook-setup.ps1`; the installer's and settings
   window's texts that name the agents (`installer/AgentLine.iss`, `SettingsWindow.xaml.cs`).
-- **App:** `Agents.cs` (name, logo key, working colour key), a single-colour logo geometry in
-  `Assets/` merged in `App.xaml`, a working colour in both `Themes/Dark.xaml` and
-  `Light.xaml` (see Style), and its model ids in `ModelName.cs`.
+- **App:** `Agents.cs` (name, logo keys), the logo in its own colours (a `DrawingImage`, or a
+  96 px PNG when WPF can't draw it, as for Antigravity) and as a single-colour geometry (drawn
+  grey while quiet) in `Assets/`, merged in `App.xaml`, and its model ids in `ModelName.cs`.
+  Linux still tints a single-colour logo: a working colour key in `Agents.cs` and its themes.
 - **Docs:** README's supported agents table and trademark note, docs/guide.md and docs/linux.md, the licence
   credit in the settings' About section, and the agent lists in `.github/ISSUE_TEMPLATE/`.
 
@@ -159,14 +189,18 @@ values only in the repo), then:
 - In anything users read (UI text, installer, READMEs, logs) it's "the widget"; "box" is only
   an internal name in code.
 - Minimal look: greys with one lavender accent for AgentLine itself (icons, menu title,
-  settings), each agent's own colour for "working" (Claude Code coral, Codex periwinkle;
-  `Agents.WorkingBrushKey`), amber for "needs you" and crimson for the settings' "widget
-  hidden" alert. A new agent's working colour comes from its own product, as no vendor
-  publishes one (Codex's periwinkle is the middle of the Codex app icon's gradient), with a
-  dark and a light shade kept clear of amber, grey, coral and the lavender. The greys are
-  warm, and neutral while the widget is see-through. No gradients, glow, emoji or icon packs
-  (Segoe Fluent Icons, Windows' own icon font, is fine). Colours live only in
-  `src/AgentLine/Themes/Dark.xaml` / `Light.xaml`, used by key, never as hex in code.
+  settings), each agent's logo in its own colours (Claude Code's mascot, the Codex mark,
+  Antigravity's logo), and the state on the logo's square tile (`AgentLogo.cs`): plain while
+  working, a faint amber flash for "needs you", a faint green tint for "done" until the user
+  has looked at it (`DoneSeen`: window in front or clicked, as herdr does), the logo grey while
+  quiet. Keep both tints subtle. Crimson for the settings' "widget hidden" alert. The
+  greys are warm, and neutral while the widget is see-through. No gradients, glow, emoji or
+  icon packs (Segoe Fluent Icons, Windows' own icon font, is fine); the agents' own logos are
+  the one exception and keep their colours, gradients included. Colours live only in
+  `src/AgentLine/Themes/Dark.xaml` / `Light.xaml`, used by key, never as hex in code; the
+  logos' own colours live in their `Assets/` files. Linux (`src/AgentLine.Linux/Themes`) still
+  tints single-colour logos with a working colour per agent (Claude Code coral, Codex
+  periwinkle, Antigravity green; `Agents.WorkingBrushKey`).
 
 ## Build and test
 

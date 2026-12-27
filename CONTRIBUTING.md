@@ -10,8 +10,8 @@ The form asks for what helps most:
 - your AgentLine version (right-click the widget or tray icon, or on Linux the session list: the
   version is the first line of the menu)
 - your Windows version, or your Linux distribution, desktop, and whether it's X11 or Wayland
-- which agent (Claude Code or Codex) and how it was running: Windows Terminal, the classic
-  console, a Linux terminal or the VS Code extension
+- which agent (Claude Code, Codex or Antigravity) and how it was running: Windows Terminal, the classic
+  console, the VS Code extension, herdr, Orca or a Linux terminal
 - your taskbar setup, if the bug is about where the widget sits (alignment, size, position,
   auto-hide, display scaling)
 - the error log, if there is one: right-click the widget or tray icon > **View logs**, or
@@ -25,7 +25,7 @@ For a security problem, don't open an issue: report it privately as
 
 ## Asking for another agent
 
-AgentLine supports Claude Code and Codex today and is meant for any coding agent.
+AgentLine supports Claude Code, Codex and Antigravity today and is meant for any coding agent.
 [Request an agent](https://github.com/exorev07/AgentLine/issues/new?template=agent_request.yml)
 and say which tool you use. A link to its docs on hooks, events or plugins helps a lot: support
 depends on the tool telling AgentLine what it's doing.
@@ -147,11 +147,11 @@ imports it) and Gemini CLI through `.gemini/settings.json`. Change the guidance 
 
 - Simple, readable code over clever patterns. Explain non-obvious C#, WPF or Win32 choices in
   a comment.
-- A minimal look: greys with one lavender accent for AgentLine itself, each agent's own
-  colour while it works (Claude Code coral, Codex periwinkle), amber for "needs you" and
-  crimson for the settings' "widget hidden" alert. The greys are warm, and neutral while the widget is
-  see-through. No gradients, glow, emoji or icon packs (Segoe Fluent Icons, Windows' own
-  icon font, is fine). Colours live only in `src/AgentLine/Themes/Dark.xaml` and
+- A minimal look: greys with one lavender accent for AgentLine itself, each agent's logo in
+  its own colours, a faint amber or green tint on the logo's tile for "needs you" and "done",
+  and crimson for the settings' "widget hidden" alert. The greys are warm, and neutral while the
+  widget is see-through. No gradients, glow, emoji or icon packs (Segoe Fluent Icons, Windows' own
+  icon font, is fine); the agents' own logos keep their colours, gradients included. Colours live only in `src/AgentLine/Themes/Dark.xaml` and
   `Light.xaml` and are used by key, never as hex in code.
 - In anything users read (UI text, installer, READMEs, logs) it's "the widget".
 

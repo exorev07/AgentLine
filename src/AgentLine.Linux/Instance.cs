@@ -104,8 +104,10 @@ public static class Instance
     {
         public void Dispose()
         {
-            listener.Dispose();
+            // The file first: a new instance waits only until "ping" fails, which happens as soon
+            // as the listener closes, and then binds its own socket at the same path.
             try { File.Delete(SocketPath); } catch (IOException) { }
+            listener.Dispose();
         }
     }
 }

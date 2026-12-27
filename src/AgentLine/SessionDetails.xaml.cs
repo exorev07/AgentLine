@@ -14,7 +14,6 @@ namespace AgentLine;
 /// </summary>
 public partial class SessionDetails : UserControl
 {
-    private bool _pulsing;
     private string _folder = "";   // the whole folder text, before it's cut to fit
 
     // The user's own folder, shown as "~" (shorter, and the same on every machine).
@@ -43,12 +42,8 @@ public partial class SessionDetails : UserControl
         Session = session;
         DisplayState state = session.GetDisplayState(now);
 
-        StateIcon.SetResourceReference(Shape.FillProperty, SessionRow.StateBrushKey(state, session.Agent));
-        StateIcon.SetResourceReference(System.Windows.Shapes.Path.DataProperty, Agents.LogoKey(session.Agent));
-        SessionRow.SetPulse(StateIcon, ref _pulsing, state == DisplayState.NeedsYou);
+        StateIcon.Show(session, state);   // the agent's own logo, the state on its tile
         ActionText.Text = session.ActionWithSummary(names: 3);   // wraps over up to 2 lines
-        ActionText.SetResourceReference(TextBlock.ForegroundProperty,
-            state == DisplayState.NeedsYou ? "NeedsYouBrush" : "PrimaryTextBrush");
 
         ProjectText.Text = session.Project;
         string model = ModelName.Shorten(session.Model);
@@ -70,8 +65,8 @@ public partial class SessionDetails : UserControl
         StatsText.Visibility = stats.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    /// <summary>Stops the pulse, e.g. when the panel closes.</summary>
-    public void StopPulse() => SessionRow.SetPulse(StateIcon, ref _pulsing, false);
+    /// <summary>Stops the needs-you flash, e.g. when the panel closes.</summary>
+    public void StopPulse() => StateIcon.StopFlash();
 
     // "12 Tool calls · 3 Files edited · Accept edits · Open 1h 05m", each part only when known.
     // The counts are for the current turn (or the last one, once it's done); a turn with no

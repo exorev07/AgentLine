@@ -68,7 +68,7 @@ export PATH="$tmp/bin:$PATH" FAKE_XFCONF="$tmp/xfconf.json" AGENTLINE_PANEL_PLUG
 app() {
     case "$home" in "$tmp"/*) ;; *) echo "refusing to run with HOME=$home"; exit 1 ;; esac
     # Every XDG folder from the temporary HOME (CI runners set XDG_CONFIG_HOME and the like).
-    env -u XDG_DATA_HOME -u XDG_CONFIG_HOME -u XDG_CACHE_HOME -u CODEX_HOME HOME="$home" \
+    env -u XDG_DATA_HOME -u XDG_CONFIG_HOME -u XDG_CACHE_HOME -u CODEX_HOME -u CLAUDE_CONFIG_DIR HOME="$home" \
         AGENTLINE_STATE_DIR="${app_state:-$home/.local/share/AgentLine/state}" "$app_bin" "$@"
 }
 
@@ -83,7 +83,7 @@ print(v if isinstance(v, str) else json.dumps(v, ensure_ascii=False))' "$1" "$2"
 is_true() { [ "$(py "$1" "$2")" = true ]; }
 count() { find "$1" -maxdepth 1 -name "$2" | wc -l; }
 
-claude_events='["SessionStart","UserPromptSubmit","PreToolUse","PermissionRequest","Notification","Stop","StopFailure","PostModelSwitch","SessionEnd"]'
+claude_events='["SessionStart","UserPromptSubmit","PreToolUse","PermissionRequest","Notification","Stop","StopFailure","Interrupt","PostModelSwitch","SessionEnd"]'
 codex_events='["SessionStart","UserPromptSubmit","PreToolUse","PermissionRequest","PostToolUse","PreModelRequest","PostModelRequest","Stop","Interrupt","SessionEnd"]'
 
 echo 'AgentLine on Linux: hook setup'
@@ -182,8 +182,9 @@ mkdir -p "$home/.claude"
 app --install-hooks 2> /dev/null
 check 'no Codex: exit code 0' eq $? 0
 check 'no Codex: ~/.codex not created' test ! -e "$home/.codex"
+check 'no Antigravity: ~/.gemini not created' test ! -e "$home/.gemini"
 check 'no settings.json yet: created with the entries, nothing to back up' \
-    eq "$(py "$home/.claude/settings.json" 'len(j["hooks"])')$(count "$home/.claude" '*.agentline-backup-*')" 90
+    eq "$(py "$home/.claude/settings.json" 'len(j["hooks"])')$(count "$home/.claude" '*.agentline-backup-*')" 100
 app --remove-hooks
 check 'remove from a file holding only ours: no "hooks" left' is_true "$home/.claude/settings.json" '"hooks" not in j'
 
@@ -211,7 +212,7 @@ check 'private settings: still 600 after install' eq "$(stat -c %a "$home/.claud
 check 'private settings: the backup is 600 too' eq "$(stat -c %a "$home"/.claude/settings.json.agentline-backup-*)" 600
 check 'private settings: other modes kept exactly (640)' eq "$(stat -c %a "$home/.codex/hooks.json")" 640
 check 'private settings: the leftover temporary file is gone' test ! -e "$home/.claude/settings.json.agentline-tmp"
-check 'private settings: the entries were added' is_true "$home/.claude/settings.json" 'j["env"] == {"SOME_API_KEY": "secret"} and len(j["hooks"]) == 9'
+check 'private settings: the entries were added' is_true "$home/.claude/settings.json" 'j["env"] == {"SOME_API_KEY": "secret"} and len(j["hooks"]) == 10'
 sleep 1.1
 app --remove-hooks
 check 'private settings: still 600 after remove' eq "$(stat -c %a "$home/.claude/settings.json")" 600
@@ -231,7 +232,7 @@ check 'symlink: exit code 0' eq $? 0
 check 'symlink: settings.json is still a link, pointing where it did' \
     eq "$(test -L "$home/.claude/settings.json" && readlink "$home/.claude/settings.json")" ../dotfiles/claude/settings.json
 check 'symlink: the file it points to got the entries, other settings kept' \
-    is_true "$home/dotfiles/claude/settings.json" 'j["model"] == "sonnet" and len(j["hooks"]) == 9'
+    is_true "$home/dotfiles/claude/settings.json" 'j["model"] == "sonnet" and len(j["hooks"]) == 10'
 check 'symlink: the backup is next to that file' eq "$(count "$home/dotfiles/claude" 'settings.json.agentline-backup-*')" 1
 check 'symlink: no backup or temp file next to the link' eq "$(count "$home/.claude" '*agentline*')" 0
 check 'symlink chain: both links kept' eq "$(readlink "$home/.codex/hooks.json") $(readlink "$home/dotfiles/codex/hooks.json")" \
@@ -251,7 +252,7 @@ mkdir -p "$home/.claude" "$home/dotfiles"
 ln -s ../dotfiles/new-settings.json "$home/.claude/settings.json"
 app --install-hooks 2> /dev/null
 check 'dangling symlink: the file it names is created, the link kept' \
-    eq "$(test -L "$home/.claude/settings.json" && py "$home/dotfiles/new-settings.json" 'len(j["hooks"])')" 9
+    eq "$(test -L "$home/.claude/settings.json" && py "$home/dotfiles/new-settings.json" 'len(j["hooks"])')" 10
 # A link loop can't be followed: exit 1, the links left as they are.
 home="$tmp/home loop"
 mkdir -p "$home/.claude"
@@ -265,8 +266,10 @@ check 'symlink loop: exit code 1, links left alone' \
 # both through /bin/sh -c (Claude Code) and split the way a shell would without running one
 # (Codex; Python's shlex splits by the same POSIX rules).
 home="$tmp/it's a \$HOME \`x\`"
-mkdir -p "$home/.claude" "$home/.codex" "$home/.local/share/AgentLine"
+mkdir -p "$home/.claude" "$home/.codex" "$home/.gemini/antigravity-cli" "$home/.local/share/AgentLine"
 app --install-hooks 2> /dev/null
+check 'Antigravity installed: its group in ~/.gemini/config/hooks.json' is_true "$home/.gemini/config/hooks.json" \
+    'list(j) == ["agentline"] and list(j["agentline"]) == ["SessionStart", "PreInvocation", "PreToolUse", "PostToolUse", "Stop"] and j["agentline"]["PreToolUse"][0]["matcher"] == "*"'
 exe="$home/.local/share/AgentLine/agentline-hook"
 printf '#!/bin/sh\nprintf "%%s\\n" "$0" "$@" > "%s/ran.txt"\n' "$tmp" > "$exe"
 chmod +x "$exe"
@@ -278,6 +281,9 @@ check "command: the path in single quotes, each ' written as '\\''" eq "$claude_
 check 'command: /bin/sh -c runs the exact path' eq "$(cat "$tmp/ran.txt")" "$exe"
 /bin/sh -c "$codex_cmd" < /dev/null
 check 'command: /bin/sh -c passes --agent codex' eq "$(cat "$tmp/ran.txt")" "$(printf '%s\n--agent\ncodex' "$exe")"
+agy_cmd=$(py "$home/.gemini/config/hooks.json" 'j["agentline"]["Stop"][0]["command"]')
+/bin/sh -c "$agy_cmd" < /dev/null
+check 'command: /bin/sh -c passes --agent antigravity --event Stop (Antigravity)' eq "$(cat "$tmp/ran.txt")" "$(printf '%s\n--agent\nantigravity\n--event\nStop' "$exe")"
 check 'command: a shell-style split gives the path and --agent codex' eq \
     "$(python3 -c 'import shlex, sys; print(shlex.split(sys.argv[1]) == [sys.argv[2], "--agent", "codex"])' "$codex_cmd" "$exe")" True
 
@@ -351,7 +357,8 @@ write("a", state="needs_you", action="Needs permission", project="alpha", model=
 write("b", agent="codex", state="working", action="Running npm test", model="gpt-6.3-astra",
       turn_started_at=t(125), updated_at=t(5), turn_tool_calls=3)
 write("c", state="working", action="Reading a.txt", updated_at=t(15 * 60))
-write("d", updated_at=t(180), turn_tool_calls=7, turn_files=["/w/p/invoice.py", "/w/p/b.py"])
+write("d", agent="antigravity", model="gemini-4-hydrogen-medium", updated_at=t(180), turn_tool_calls=7,
+      turn_files=["/w/p/invoice.py", "/w/p/b.py"])
 write("e", action="Ready", updated_at=t(10), turn_started_at=t(10))
 write("f", updated_at=t(25 * 3600))
 write("g", agent_pid=dead_pid, agent_started_at=my_start, updated_at=t(30))
@@ -371,6 +378,7 @@ check 'status: working Codex session (turn time, model)' is_true "$tmp/status.js
     '[j["sessions"][1][k] for k in ("agent", "state", "model", "turn_tool_calls")] == ["codex", "working", "GPT-6.3 Astra", 3] and j["sessions"][1]["time"] in ("2m 05s", "2m 06s", "2m 07s")'
 check 'status: a live process kept (h)' is_true "$tmp/status.json" '[j["sessions"][2][k] for k in ("agent_pid", "state", "action", "time")] == ['$$', "idle", "Stopped", "1m ago"]'
 check 'status: finished turn says what it did' is_true "$tmp/status.json" '[j["sessions"][3][k] for k in ("action", "time", "turn_files", "turn_tool_calls")] == ["Done \u00b7 Edited invoice.py +1", "3m ago", 2, 7]'
+check 'status: an Antigravity session (agent, model without its thinking level)' is_true "$tmp/status.json" '[j["sessions"][3][k] for k in ("agent_name", "model")] == ["Antigravity", "Gemini 4 Hydrogen"]'
 check 'status: working with no update for 15 min is quiet' is_true "$tmp/status.json" '[j["sessions"][4][k] for k in ("state", "time")] == ["quiet", "no update for 15m"]'
 check 'status: Ready session last' is_true "$tmp/status.json" '[j["sessions"][5][k] for k in ("ready", "state", "time")] == [True, "idle", "Just now"]'
 check 'status: only reads (the dead session file is still there)' test -e "$state/g.json"
@@ -417,6 +425,7 @@ check 'genmon: no text and no second button (no <txt>, no <txtclick>)' eq "$(pri
 check 'genmon: as high as the panel, less a pixel each side (32 px panel)' eq "$(png_size "$png" | cut -dx -f2)" 30
 check 'genmon: as wide as the Windows widget (220 to 270)' is_between "$(png_size "$png" | cut -dx -f1)" 220 270
 check 'genmon: a click opens the hover panel' eq "$(printf '%s' "$out" | grep -c '<click>.*flyout</click>')" 1
+check 'genmon: the click command is not entity-escaped (genmon runs it as written)' eq "$(printf '%s' "$out" | grep -o '<click>.*</click>' | grep -cE '&(amp|lt|gt|quot|#39);')" 0
 check 'genmon: a tooltip with the details and the other session, escaped' has_text "$out" "Stopped &lt;after&gt; &amp; more"
 check 'genmon: the tooltip lists the other session' has_text "$out" "Codex: Done"
 check 'genmon: the same content reuses its picture' eq "$(img_of "$(app status --genmon)")" "$png"

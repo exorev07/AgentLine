@@ -4,8 +4,9 @@
 ;
 ;   the app (self-contained, so no .NET install needed) -> %LOCALAPPDATA%\Programs\AgentLine
 ;   the hook program -> %LOCALAPPDATA%\AgentLine\agentline-hook.exe (where the hooks point)
-;   the Claude Code hooks -> ~/.claude/settings.json, and the Codex hooks -> ~/.codex/hooks.json
-;   when Codex is installed, via AgentLine.exe --install-hooks (src\AgentLine\HookSetup.cs)
+;   the Claude Code hooks -> ~/.claude/settings.json, the Codex hooks -> ~/.codex/hooks.json
+;   when Codex is installed, and the Antigravity hooks -> ~/.gemini/config/hooks.json when
+;   Antigravity is installed, via AgentLine.exe --install-hooks (src\AgentLine\HookSetup.cs)
 ;   a login entry (HKCU Run, "--startup"; an option turns it on or off) and a Start menu shortcut
 ;
 ; Uninstalling (Settings > Apps) removes all of that, the hooks included, plus the whole
@@ -25,7 +26,7 @@ AppName=AgentLine
 AppVersion={#AppVersion}
 AppVerName=AgentLine {#AppVersion}
 AppPublisher=AgentLine
-AppComments=Shows what Claude Code and Codex are doing on the Windows taskbar
+AppComments=Shows what Claude Code, Codex and Antigravity are doing on the Windows taskbar
 VersionInfoVersion={#AppVersion}
 VersionInfoDescription=AgentLine installer
 
@@ -73,12 +74,15 @@ OutputBaseFilename=AgentLine-Setup-{#AppVersion}
 UsePreviousTasks=no
 
 [Messages]
-WelcomeLabel2=This will install [name/ver] on this computer (for your Windows account only, so no admin rights are needed).%n%nAgentLine is a small widget that sits on your taskbar and shows what Claude Code and Codex are doing: working, waiting for you, or done. Keep an eye on your sessions from any app, and click the widget to jump back to the session's window.
+; Sessions already open keep the hooks they started with and call the deleted hook program
+; until they restart (install.ps1 and install.sh say the same).
+UninstalledAll=%1 was removed from your computer.%n%nRestart any Claude Code, Codex or Antigravity sessions that are still open: until then they keep calling AgentLine's hook, which is gone.
+WelcomeLabel2=This will install [name/ver] on this computer (for your Windows account only, so no admin rights are needed).%n%nAgentLine is a small widget that sits on your taskbar and shows what Claude Code, Codex and Antigravity are doing: working, waiting for you, or done. Keep an eye on your sessions from any app, and click the widget to jump back to the session's window.
 ; There is one option, so the page asks about it directly. What happens without it is
 ; explained under the box ([Code], InitializeWizard).
 WizardSelectTasks=Start at login
 SelectTasksDesc=When should AgentLine start?
-SelectTasksLabel2=AgentLine can only show your Claude Code and Codex sessions while it is running. Starting it when you sign in means it's always ready: it waits in the tray, and the widget appears on the taskbar only while a session is open.
+SelectTasksLabel2=AgentLine can only show your coding agent sessions while it is running. Starting it when you sign in means it's always ready: it waits in the tray, and the widget appears on the taskbar only while a session is open.
 
 [Tasks]
 Name: "startatlogin"; Description: "Start AgentLine when I sign in to Windows (recommended)"
@@ -103,7 +107,7 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run"; ValueType: none; ValueName: "AgentLine"; Flags: uninsdeletevalue dontcreatekey
 
 [Icons]
-Name: "{autoprograms}\AgentLine"; Filename: "{app}\AgentLine.exe"; Comment: "Shows what Claude Code and Codex are doing on the taskbar"
+Name: "{autoprograms}\AgentLine"; Filename: "{app}\AgentLine.exe"; Comment: "Shows what Claude Code, Codex and Antigravity are doing on the taskbar"
 
 [Run]
 Filename: "{app}\AgentLine.exe"; Description: "Start AgentLine now"; Flags: postinstall nowait
@@ -114,8 +118,7 @@ Type: filesandordirs; Name: "{localappdata}\AgentLine"
 
 [Code]
 const
-  ClaudeSettings = '~\.claude\settings.json';
-  CodexHooks = '~\.codex\hooks.json';
+  AntigravityHooks = '~\.gemini\config\hooks.json';
   RunKey = 'Software\Microsoft\Windows\CurrentVersion\Run';
   ApprovedKey = 'Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run';
 
@@ -140,12 +143,69 @@ begin
   Result := DirExists(Home);
 end;
 
-// The hook files the installer changes, for messages: settings.json, and hooks.json with Codex.
+// Antigravity is installed when one of its own folders in ~\.gemini exists (not ~\.gemini
+// alone, which Gemini CLI uses too): then the app adds its hooks too (same rule as HookSetup.cs).
+function HasAntigravity: Boolean;
+var
+  Home: String;
+begin
+  Home := ExpandConstant('{%USERPROFILE}\.gemini\');
+  Result := DirExists(Home + 'antigravity') or DirExists(Home + 'antigravity-cli')
+    or DirExists(Home + 'antigravity-ide');
+end;
+
+// The hook files the installer changes, for messages: settings.json, and each other agent's.
+// A path in the user's folder written from ~, as the Ready page writes the others.
+function Tilde(Path: String): String;
+var
+  Home: String;
+begin
+  Home := AddBackslash(ExpandConstant('{%USERPROFILE}'));
+  if Pos(Lowercase(Home), Lowercase(Path)) = 1 then
+    Result := '~\' + Copy(Path, Length(Home) + 1, Length(Path))
+  else
+    Result := Path;
+end;
+
+// The files the app edits, as the Ready page and messages name them: CLAUDE_CONFIG_DIR and
+// CODEX_HOME move them, as in HookSetup.cs.
+function ClaudeSettings: String;
+begin
+  if GetEnv('CLAUDE_CONFIG_DIR') <> '' then
+    Result := Tilde(AddBackslash(GetEnv('CLAUDE_CONFIG_DIR')) + 'settings.json')
+  else
+    Result := '~\.claude\settings.json';
+end;
+
+function CodexHooks: String;
+begin
+  if GetEnv('CODEX_HOME') <> '' then
+    Result := Tilde(AddBackslash(GetEnv('CODEX_HOME')) + 'hooks.json')
+  else
+    Result := '~\.codex\hooks.json';
+end;
+
 function HookFiles: String;
 begin
   Result := ClaudeSettings;
-  if HasCodex then
-    Result := Result + ' and ' + CodexHooks;
+  if HasCodex and HasAntigravity then
+    Result := Result + ', ' + CodexHooks + ' and ' + AntigravityHooks
+  else if HasCodex then
+    Result := Result + ' and ' + CodexHooks
+  else if HasAntigravity then
+    Result := Result + ' and ' + AntigravityHooks;
+end;
+
+// The installed agents by name, for messages: "Claude Code, Codex and Antigravity".
+function AgentNames(LastJoin: String): String;
+begin
+  Result := 'Claude Code';
+  if HasCodex and HasAntigravity then
+    Result := Result + ', Codex ' + LastJoin + ' Antigravity'
+  else if HasCodex then
+    Result := Result + ' ' + LastJoin + ' Codex'
+  else if HasAntigravity then
+    Result := Result + ' ' + LastJoin + ' Antigravity';
 end;
 
 function InitializeSetup: Boolean;
@@ -218,7 +278,7 @@ begin
   LoginNote.AutoSize := False;
   LoginNote.WordWrap := True;
   LoginNote.Caption := 'If you turn this off, start AgentLine from the Start menu whenever you ' +
-    'want it, before or after opening Claude Code or Codex. You can change this later in AgentLine''s ' +
+    'want it, before or after opening your coding agents. You can change this later in AgentLine''s ' +
     'settings (Start at login) or in Task Manager > Startup apps.';
   WizardForm.AdjustLabelHeight(LoginNote);
 
@@ -316,7 +376,7 @@ begin
       Text := 'AgentLine is installed. It won''t start when you sign in; you can turn ' +
         'that on in its settings.';
     WizardForm.FinishedLabel.Caption := Text + #13#10 +
-      'Restart any open Claude Code or Codex sessions so AgentLine can see them.';
+      'Restart any open ' + AgentNames('or') + ' sessions so AgentLine can see them.';
     // The label has a fixed height made for Inno's own shorter text: fit it to this one.
     WizardForm.AdjustLabelHeight(WizardForm.FinishedLabel);
     // Below it, a blank line apart: the Codex note with an (i) (Codex runs a new hook only
@@ -358,16 +418,23 @@ function UpdateReadyMemo(Space, NewLine, MemoUserInfoInfo, MemoDirInfo, MemoType
 var
   Login, Codex: String;
 begin
-  // One section for both agents, so the memo still fits without scrolling.
-  if HasCodex then
+  // One section for all agents, so the memo still fits without scrolling.
+  if HasCodex or HasAntigravity then
     Codex :=
-      'Connect to Claude Code and Codex, so AgentLine can see what they''re doing:' + NewLine +
-      Space + 'Adds AgentLine''s hooks to ' + ClaudeSettings + NewLine +
-      Space + 'and to ' + CodexHooks + ' (Codex asks you once to trust them)' + NewLine
+      'Connect to ' + AgentNames('and') + ', so AgentLine can see what they''re doing:' + NewLine +
+      Space + 'Adds AgentLine''s hooks to ' + ClaudeSettings + NewLine
   else
     Codex :=
-      'Connect to Claude Code, so AgentLine can see what Claude is doing:' + NewLine +
+      'Connect to Claude Code, so AgentLine can see what Claude Code is doing:' + NewLine +
       Space + 'Adds AgentLine''s hooks to ' + ClaudeSettings + NewLine;
+  // The trust note on a line of its own after a path of the user's choosing, which may be long.
+  if HasCodex and (CodexHooks = '~\.codex\hooks.json') then
+    Codex := Codex + Space + 'and to ' + CodexHooks + ' (Codex asks you once to trust them)' + NewLine
+  else if HasCodex then
+    Codex := Codex + Space + 'and to ' + CodexHooks + NewLine +
+      Space + '(Codex asks you once to trust them)' + NewLine;
+  if HasAntigravity then
+    Codex := Codex + Space + 'and to ' + AntigravityHooks + NewLine;
   if WizardIsTaskSelected('startatlogin') then
     Login := 'Starts when you sign in to Windows (can be turned off in its settings)'
   else
@@ -384,10 +451,32 @@ begin
     'AgentLine never reads your agents'' logins or chats, and goes online only to check for updates.';
 end;
 
+// The hook program an agent runs at every tool call. It may be running while Setup copies
+// the new one, and Windows won't overwrite a running program, which would stop Setup with a
+// Retry/Abort box (one a silent update, as winget runs, can't answer). Windows does let a
+// running program be renamed, so the old one is moved aside first and deleted afterwards, or
+// at the next update or the uninstall if it's still running then.
+function HookProgram: String;
+begin
+  Result := ExpandConstant('{localappdata}\AgentLine\agentline-hook.exe');
+end;
+
+procedure MoveOldHookAside;
+begin
+  if not FileExists(HookProgram) then
+    Exit;
+  DeleteFile(HookProgram + '.old');   // left by an earlier update, if any
+  if not RenameFile(HookProgram, HookProgram + '.old') then
+    Log('Could not move the old hook program aside; copying over it.');
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
+  if CurStep = ssInstall then
+    MoveOldHookAside;
   if CurStep <> ssPostInstall then
     Exit;
+  DeleteFile(HookProgram + '.old');   // fails harmlessly while an agent still runs it
   // Sets Task Manager's flag for the login entry, the same switch the app's menu uses.
   if StartsAtLogin then
     RunApp('--start-at-login on')
@@ -409,7 +498,7 @@ begin
     // Before the files go: the app removes its own hooks, leaving the user's.
     if not RunHookSetup('remove') then
       SuppressibleMsgBox('AgentLine''s hooks could not be removed from ' + HookFiles +
-        '. Delete the hook entries that name agentline-hook there, or Claude Code and Codex ' +
+        '. Delete the hook entries that name agentline-hook there, or ' + AgentNames('and') + ' ' +
         'will report a missing hook program.', mbError, MB_OK, IDOK);
   end;
 end;

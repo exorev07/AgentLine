@@ -28,18 +28,18 @@ sessions whose agent has gone. The hook has [its own notes](../../hooks/linux/RE
 - **Bringing up a window** (`Focus.cs`) is X11 only. A terminal with several windows in one process
   (xfce4-terminal) gets the window whose title names the project, else the one nearest the front.
 - **Start at login** is `~/.config/autostart/agentline.desktop`; off marks it `Hidden=true`.
-- **Settings** use the same names as on Windows, in `~/.local/share/AgentLine/settings.json`.
+- **Settings** are stored under the same names as on Windows, in `~/.local/share/AgentLine/settings.json`.
 
 ## Commands
 
 | Command | What it does |
 |---|---|
 | `agentline` | Runs AgentLine (one per user: a second start takes over). |
-| `agentline --install-hooks` / `--remove-hooks` | Adds or removes the hook entries in `~/.claude/settings.json` and, when Codex is installed (`CODEX_HOME` or `~/.codex` exists), `~/.codex/hooks.json`. As on Windows: backed up first (`<file>.agentline-backup-<time>`), other settings and hooks kept, a file that isn't valid JSON left alone, a second run changes nothing. A settings file that is a symlink stays one: the file it points to is edited and backed up next to it. |
+| `agentline --install-hooks` / `--remove-hooks` | Adds or removes the hook entries in `~/.claude/settings.json`, when Codex is installed (`CODEX_HOME` or `~/.codex` exists) `~/.codex/hooks.json`, and when Antigravity is installed (`antigravity`, `antigravity-cli` or `antigravity-ide` in `~/.gemini`) `~/.gemini/config/hooks.json`, in AgentLine's own `agentline` group. As on Windows: backed up first (`<file>.agentline-backup-<time>`), other settings and hooks kept, a file that isn't valid JSON left alone, a second run changes nothing. A settings file that is a symlink stays one: the file it points to is edited and backed up next to it. |
 | `agentline status` | The first session as one line. |
 | `agentline status --json` | Every session in the widget's order with what the widget shows, as an object a Waybar custom module reads as it is (`text`, `tooltip`, `class`, `alt`), plus `sessions`. `class` is `working`, `needs_you`, `idle`, `quiet` or `none`. |
 | `agentline status --genmon` | The panel widget, for the Generic Monitor plugin: the widget as one picture, its click and its tooltip. Through the launcher the plugin only gets the running app's answer (nothing when it isn't running); in a terminal the command always works it out. |
-| `agentline flyout` / `settings` / `--exit` | Opens or closes the hover panel, shows the settings (starting AgentLine if it isn't running), quits the running AgentLine. |
+| `agentline flyout` / `settings` / `--exit` | Opens or closes the session list, shows the settings (starting AgentLine if it isn't running), quits the running AgentLine. |
 | `agentline --app-menu-entry on` / `off` | The applications menu's entry. |
 | `agentline panel-widget add` / `remove` | Puts the widget in the XFCE panel, or takes it out. |
 | `agentline --start-at-login on` / `off` | The login entry. |
@@ -47,10 +47,12 @@ sessions whose agent has gone. The hook has [its own notes](../../hooks/linux/RE
 
 ## The hook commands
 
-On Linux both agents get the hook's path in single quotes, with each `'` in it written as `'\''`:
+On Linux every agent gets the hook's path in single quotes, with each `'` in it written as `'\''`:
 
 - Claude Code: `'/home/you/.local/share/AgentLine/agentline-hook'`
 - Codex: `'/home/you/.local/share/AgentLine/agentline-hook' --agent codex`
+- Antigravity: `'/home/you/.local/share/AgentLine/agentline-hook' --agent antigravity --event <Event>`
+  (run through `sh`; not yet tried on Linux)
 
 Claude Code runs a hook command through `/bin/sh -c`; Codex splits it into arguments itself, the
 way a shell would, and runs it without a shell. Inside single quotes nothing is special to

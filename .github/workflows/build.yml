@@ -46,6 +46,8 @@ jobs:
           # The whole history, so the version the app reports carries the commit
           # (e.g. 1.6.0+abc1234), as it does in a local build.
           fetch-depth: 0
+          # Nothing here pushes: don't leave the token in .git/config while the build runs.
+          persist-credentials: false
 
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
@@ -65,7 +67,10 @@ jobs:
           }
           $version = Get-InnoVersion
           if (-not $version -or $version -lt [version]'6.7') {
-            choco upgrade innosetup -y --no-progress
+            # An exact version, so a release is never built with whatever Chocolatey serves
+            # that day (the package checks the download against its own checksum).
+            choco upgrade innosetup --version 6.7.1 -y --no-progress
+            if ($LASTEXITCODE -ne 0) { throw "choco couldn't install Inno Setup 6.7.1 (exit code $LASTEXITCODE)." }
             $version = Get-InnoVersion
           }
           # The wizard's look needs Inno Setup 6.7 or later.

@@ -5,7 +5,8 @@ namespace AgentLine;
 
 /// <summary>
 /// Turns the model id the hook stores into a short label for the box,
-/// e.g. "claude-opus-5-5" becomes "Opus 5.5" and "gpt-6.3-astra" becomes "GPT-6.3 Astra".
+/// e.g. "claude-opus-5-5" becomes "Opus 5.5", "gpt-6.3-astra" becomes "GPT-6.3 Astra" and
+/// "gemini-helium-low" becomes "Gemini Helium".
 /// </summary>
 public static class ModelName
 {
@@ -27,6 +28,11 @@ public static class ModelName
     private static readonly Regex Gpt = new(
         @"^gpt-(\d+(?:\.\d+)?[a-z]?)((?:-[a-z0-9]+)*)$", RegexOptions.IgnoreCase);
 
+    // Google's ids (Antigravity): "gemini-", then words, the last one often the thinking level
+    // (seen live: gemini-helium-low, gemini-4-hydrogen-medium; documented: gemini-3.6-flash-medium).
+    private static readonly Regex Gemini = new(
+        @"^gemini((?:-[a-z0-9.]+)+?)(?:-(?:minimal|low|medium|high|xhigh|max))?$", RegexOptions.IgnoreCase);
+
     /// <summary>Short label for a model id; "" when there is none.</summary>
     public static string Shorten(string? id)
     {
@@ -41,6 +47,16 @@ public static class ModelName
             var words = gpt.Groups[2].Value.Split('-', StringSplitOptions.RemoveEmptyEntries)
                 .Select(w => CultureInfo.InvariantCulture.TextInfo.ToTitleCase(w.ToLowerInvariant()));
             return string.Join(" ", new[] { "GPT-" + gpt.Groups[1].Value.ToLowerInvariant() }.Concat(words));
+        }
+
+        Match gemini = Gemini.Match(id.Trim());
+        if (gemini.Success)
+        {
+            // "gemini-4-hydrogen-medium" -> "Gemini 4 Hydrogen": the words capitalised, without
+            // the dashes, and without the thinking level, as the other agents' labels have none.
+            var words = gemini.Groups[1].Value.Split('-', StringSplitOptions.RemoveEmptyEntries)
+                .Select(w => CultureInfo.InvariantCulture.TextInfo.ToTitleCase(w.ToLowerInvariant()));
+            return string.Join(" ", new[] { "Gemini" }.Concat(words));
         }
 
         Match m = FamilyFirst.Match(id);

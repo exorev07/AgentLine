@@ -45,7 +45,7 @@ install_sh() {
     # Its own runtime folder and no display: the real AgentLine (its socket) is never reached,
     # and no app is started.
     mkdir -p "$tmp/run"
-    env -u CODEX_HOME -u DOTNET_ROOT -u DISPLAY -u WAYLAND_DISPLAY -u XDG_CONFIG_HOME -u XDG_CACHE_HOME -u XDG_CURRENT_DESKTOP \
+    env -u CODEX_HOME -u CLAUDE_CONFIG_DIR -u DOTNET_ROOT -u DISPLAY -u WAYLAND_DISPLAY -u XDG_CONFIG_HOME -u XDG_CACHE_HOME -u XDG_CURRENT_DESKTOP \
         HOME="$home" XDG_DATA_HOME="$home/data" XDG_RUNTIME_DIR="$tmp/run" \
         NUGET_PACKAGES="$nuget_cache" DOTNET="$dotnet_path" "$root/install.sh" "$@" > "$tmp/out.txt" 2>&1
 }
@@ -91,7 +91,7 @@ check 'install: the hook is in place and runs natively' eq "$(test -x "$hook" &&
 check 'install: the app is in place' test -x "$install_dir/app/agentline"
 check 'install: hooks added with the installed hook path' \
     eq "$(py "$home/.claude/settings.json" '[h["command"] for g in j["hooks"]["PreToolUse"] for h in g["hooks"]]')" "[\"$want\"]"
-check 'install: other settings and hooks kept' eq "$(py "$home/.claude/settings.json" 'j["model"] == "opus" and j["hooks"]["Stop"][0]["hooks"][0]["command"] == "notify-send done" and len(j["hooks"]) == 9')" true
+check 'install: other settings and hooks kept' eq "$(py "$home/.claude/settings.json" 'j["model"] == "opus" and j["hooks"]["Stop"][0]["hooks"][0]["command"] == "notify-send done" and len(j["hooks"]) == 10')" true
 check 'install: settings backed up first' eq "$(ls "$home/.claude" | grep -c '^settings.json.agentline-backup-')" 1
 check 'install: no ~/.codex created (Codex not installed)' test ! -e "$home/.codex"
 check 'install: no Codex message' eq "$(grep -c 'Codex asks once' "$tmp/out.txt")" 0
@@ -126,6 +126,15 @@ touch -d '10 seconds ago' "$tmp/run/agentline/genmon.txt"
 check 'launcher: a stale one is not: an empty widget' eq "$(widget)" '<txt></txt>'
 rm -rf "$tmp/run/agentline"
 check 'launcher: none there: an empty widget' eq "$(widget)" '<txt></txt>'
+# Without XDG_RUNTIME_DIR, or with one that isn't a full path, the app keeps it in its data
+# folder (Instance.SocketPath), and the launcher looks there too.
+mkdir -p "$home/data/AgentLine/run" "$home/.local/share/AgentLine/run"
+echo '<txt>data</txt>' > "$home/data/AgentLine/run/genmon.txt"
+echo '<txt>share</txt>' > "$home/.local/share/AgentLine/run/genmon.txt"
+check 'launcher: no XDG_RUNTIME_DIR: the data folder' eq "$(env -u XDG_RUNTIME_DIR -u XDG_CONFIG_HOME HOME="$home" XDG_DATA_HOME="$home/data" "$launcher" status --genmon)" '<txt>data</txt>'
+check 'launcher: a relative XDG_RUNTIME_DIR: the same' eq "$(env -u XDG_CONFIG_HOME XDG_RUNTIME_DIR=run HOME="$home" XDG_DATA_HOME="$home/data" "$launcher" status --genmon)" '<txt>data</txt>'
+check 'launcher: no XDG_DATA_HOME either: ~/.local/share' eq "$(env -u XDG_RUNTIME_DIR -u XDG_DATA_HOME -u XDG_CONFIG_HOME HOME="$home" "$launcher" status --genmon)" '<txt>share</txt>'
+rm -rf "$home/data/AgentLine/run" "$home/.local/share/AgentLine/run"
 check 'launcher: none of these started the app' test ! -e "$tmp/app-ran"
 # In a terminal (script gives it one) the command itself runs.
 export -f widget
@@ -184,7 +193,7 @@ check 'uninstall: launcher gone, ~/.local/bin kept' eq "$(test -e "$launcher" &&
 check 'uninstall: the backups are kept' eq "$(ls "$home/.claude" | grep -c agentline-backup)" 2
 check 'uninstall: the cached pictures gone' test ! -e "$home/.cache/AgentLine"
 check 'uninstall: login entry, menu entry and font gone' eq "$(test -e "$autostart" && echo autostart)$(test -e "$menu_entry" && echo menu)$(test -e "$home/data/fonts/AgentLine" && echo font)" ''
-check 'uninstall: says to restart sessions' has "$tmp/out.txt" 'Restart any running Claude Code or Codex sessions.'
+check 'uninstall: says to restart sessions' has "$tmp/out.txt" 'Restart any running Claude Code, Codex or Antigravity sessions.'
 
 # Uninstalling again changes nothing.
 snapshot "$home" > "$tmp/before.txt"
@@ -213,6 +222,25 @@ check 'codex: AgentLine entries gone from hooks.json, ~/.codex kept' \
     eq "$(py "$home/.codex/hooks.json" '"agentline-hook" in json.dumps(j)')$(test -d "$home/.codex" && echo dir)" falsedir
 install_sh --uninstall -y
 check 'codex: uninstall twice says nothing to do' eq "$?$(grep -c 'nothing to do' "$tmp/out.txt")" 01
+
+# With Antigravity's CLI installed (~/.gemini/antigravity-cli exists): its hooks file too, in
+# AgentLine's own group; another group in that file is kept.
+home="$tmp/home antigravity"
+mkdir -p "$home/.claude" "$home/.gemini/antigravity-cli" "$home/.gemini/config"
+cat > "$home/.gemini/config/hooks.json" << 'EOF'
+{"other": {"Stop": [{"type": "command", "command": "echo other"}]}}
+EOF
+install_dir=$home/data/AgentLine
+install_sh -y
+check 'antigravity: exit code 0' eq $? 0
+check 'antigravity: the plan named both files' has "$tmp/out.txt" "Add hooks to:           $home/.claude/settings.json and $home/.gemini/config/hooks.json"
+export WANT_AGY="'$install_dir/agentline-hook' --agent antigravity --event Stop"
+check 'antigravity: hooks.json has the agentline group with all 5 events, other group kept' \
+    eq "$(py "$home/.gemini/config/hooks.json" 'sorted(j["agentline"]) == sorted(["SessionStart","PreInvocation","PreToolUse","PostToolUse","Stop"]) and j["agentline"]["Stop"][0]["command"] == os.environ["WANT_AGY"] and j["other"]["Stop"][0]["command"] == "echo other"')" true
+install_sh --uninstall -y
+check 'antigravity: uninstall exit code 0' eq $? 0
+check 'antigravity: agentline group gone, other group kept' \
+    eq "$(py "$home/.gemini/config/hooks.json" '"agentline-hook" not in json.dumps(j) and "other" in j')" true
 
 # A ~/.local/bin/agentline that isn't AgentLine's is never touched.
 home="$tmp/home other launcher"

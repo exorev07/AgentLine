@@ -24,11 +24,15 @@
 
             <!-- A tile, the box's full height, at its left edge: a step off the box colour
                  (lighter on dark, darker on light, so it also stands apart from the light
-                 taskbar), rounded on the left like the box, square on the right. The session's
-                 logo moves in here from the row (SessionRow.MoveLogoInto); the padding is the
-                 room on either side of it, so the tile is the logo's width plus that. -->
-            <Border x:Name="LogoTile" Background="{DynamicResource WidgetTileBrush}" CornerRadius="4,0,0,4"
-                    Padding="6,0,6,0"/>
+                 taskbar), rounded on the left like the box, square on the right. Three layers in
+                 one cell: the tile's colour, the state's tint over it (TileWash: amber flash
+                 while it needs you, green once done; AgentLogo.cs) and, on top, the session's
+                 logo, which moves in here from the row (SessionRow.MoveLogoInto). The padding is
+                 the room on either side of the logo: 20 + 2 x 9 = 38 DIP, about square on the
+                 40 DIP box. -->
+            <Border x:Name="TileBack" Background="{DynamicResource WidgetTileBrush}" CornerRadius="4,0,0,4"/>
+            <Border x:Name="TileWash" CornerRadius="4,0,0,4" IsHitTestVisible="False"/>
+            <Border x:Name="LogoTile" Padding="9,0,9,0"/>
 
             <!-- The session shown: action, project | model, time (SessionRow.xaml; the flyout
                  rows use the same control, with the logo beside the text). -->

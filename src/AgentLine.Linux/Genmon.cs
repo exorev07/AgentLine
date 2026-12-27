@@ -81,7 +81,11 @@ public static class Genmon
         // One picture, so the panel shows one button; its click opens the hover panel.
         var output = new StringBuilder();
         output.Append("<img>").Append(WidgetImage.Png(content, palette, panelSize)).Append("</img>");
-        output.Append("<click>").Append(Escape(SelfLaunch.Command("flyout"))).Append("</click>");
+        // The click command as it is: genmon cuts it out with strstr and runs it without decoding
+        // entities, so an escaped quote (&#39;) would reach the command line as written. Only a
+        // "</click>" inside it could cut it short, which no real path holds: then no click.
+        string click = SelfLaunch.Command("flyout");
+        output.Append("<click>").Append(click.Contains("</click>") ? "" : click).Append("</click>");
         output.Append("<tool>").Append(tooltip ? Escape(Tooltip(ordered, now)) : "").Append("</tool>");
         return output.ToString();
     }
@@ -90,7 +94,7 @@ public static class Genmon
     public static string Tooltip(List<SessionState> ordered, DateTimeOffset now)
     {
         if (ordered.Count == 0)
-            return "No Claude Code or Codex session is open.";
+            return "No Claude Code, Codex or Antigravity session is open.";
         var lines = new List<string> { ordered[0].AgentName };
         lines.AddRange(Display.DetailLines(ordered[0], now));
         if (ordered.Count > 1)

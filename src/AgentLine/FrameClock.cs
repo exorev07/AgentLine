@@ -19,8 +19,6 @@ internal static class FrameClock
     // Length of one display refresh, from the last NextFrameMs call (60 Hz until then).
     public static double PeriodMs { get; private set; } = 1000.0 / 60;
 
-    public static double NowMs => Stopwatch.GetTimestamp() * 1000.0 / Stopwatch.Frequency;
-
     // The compositor's timing describes the main screen (on a second screen with another
     // refresh rate it would be wrong), so it's used only for windows on the main screen.
     public static bool AppliesTo(Visual visual)

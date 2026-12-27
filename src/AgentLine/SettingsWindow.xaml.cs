@@ -69,7 +69,7 @@ public partial class SettingsWindow : FluentWindow
     private readonly System.Windows.Threading.DispatcherTimer _removeHooksTimer =
         new() { Interval = TimeSpan.FromSeconds(5) };
     private const string ConfirmRemoveText =
-        "Click Confirm remove to take AgentLine's hooks out of Claude Code and Codex.";
+        "Click Confirm remove to take AgentLine's hooks out of Claude Code, Codex and Antigravity.";
 
     // About: the settings file card's text and the Reset button, which asks to be clicked twice.
     private Note _settingsFileNote = null!;
@@ -127,7 +127,7 @@ public partial class SettingsWindow : FluentWindow
         AddSection("General");
         _showWidget = AddToggle(ViewIcon, "Show the widget",
             "The widget on the taskbar. AgentLine keeps running in the tray while it's off.",
-            on => ((App)Application.Current).SetBoxShown(on), "widget box hide pause");
+            on => Settings.Current.ShowWidget = on, "widget box hide pause");   // saved by the toggle, which shows or hides it
         RoomBannerButton.Click += (_, _) => AppMenu.OpenInShell("ms-settings:taskbar");
         _startAtLogin = AddToggle(PowerIcon, "Start at login",
             "Start AgentLine when you sign in to Windows. Also in Settings > Apps > Startup.",
@@ -159,7 +159,7 @@ public partial class SettingsWindow : FluentWindow
         _taskbarNote = new Note(AddCard(MonitorIcon, taskbarTitle, taskbarText, _widgetTaskbar,
             "taskbar screen monitor display second multiple all main where"));
         _widgetSize = AddChoice(SizeIcon, "Widget size",
-            "Logo only shows just the agent's logo, in the colour of its state. Hovering still lists every session.",
+            "Logo only shows just the agent's logo, on a tile that shows its state. Hovering still lists every session.",
             new[] { "Full", "Logo only" },
             i => Settings.Current.WidgetSize = (WidgetSize)i, "small compact minimal icon width");
         _widgetSizeNote = new Note(_lastDescription);
@@ -179,20 +179,20 @@ public partial class SettingsWindow : FluentWindow
             "How long the session has been working, waiting for you, or idle.",
             on => Settings.Current.ShowTime = on, "timer clock duration");
         _showOtherCount = AddToggle(ListIcon, "Count of other sessions",
-            "The +N on the right: how many other sessions are open.",
+            "The +N on the right: how many other sessions are open, not counting ones that haven't had a prompt yet.",
             on => Settings.Current.ShowOtherCount = on, "number more plus");
 
         // ---- Sessions ----
         AddSection("Sessions");
         _quietAfter = AddChoice(MoonIcon, "Mark as quiet after",
             "A session that still says working or waiting but has had no news for this long turns grey: "
-            + "it may be out of date, for example after pressing Esc in Claude Code.",
+            + "it may be out of date, for example after pressing Esc in Antigravity.",
             Settings.QuietChoices.Select(m => m == 0 ? "Never" : $"{m} minutes").ToArray(),
             i => Settings.Current.QuietAfterMinutes = Settings.QuietChoices[i], "stale grey gray idle timeout");
         _showReady = AddToggle(TabsIcon, "Show unused sessions",
             "Claude Code sessions opened but not prompted yet, such as tabs VS Code restores when it starts. "
-            + "Codex shows a session only from its first prompt.",
-            on => Settings.Current.ShowReadySessions = on, "ready new vs code empty codex claude");
+            + "Codex and Antigravity show a session only from its first prompt.",
+            on => Settings.Current.ShowReadySessions = on, "ready new vs code empty codex claude antigravity");
 
         // ---- Notifications ----
         AddSection("Notifications", "Sent only while the session's window isn't in front. Click one to go to the session. "
@@ -458,7 +458,7 @@ public partial class SettingsWindow : FluentWindow
         _removeHooksButton = MakeButton("Remove hooks", RemoveHooksClicked);
         _hookStatus = AddCard(HooksIcon, "Hooks", "Checking...",
             Buttons(MakeButton("Add hooks", () => AddHooks(_hooksNote)), _removeHooksButton),
-            "hook check status state test working install event diagnostics claude code codex trust add repair setup remove delete");
+            "hook check status state test working install event diagnostics claude code codex antigravity trust add repair setup remove delete");
         _hooksNote = new Note(_hookStatus);
         _removeHooksTimer.Tick += (_, _) => CancelRemoveHooks();
 
@@ -539,10 +539,8 @@ public partial class SettingsWindow : FluentWindow
         }
         CancelRemoveHooks();
 
-        var (claude, codex) = HookSetup.RemoveFromAgents();
-        var results = new[] { ("Claude Code", claude), ("Codex", codex) };
-        string Names(HookSetup.Outcome o) =>
-            string.Join(" and ", results.Where(r => r.Item2 == o).Select(r => r.Item1));
+        var results = HookSetup.RemoveFromAgents();
+        string Names(HookSetup.Outcome o) => JoinNames(results.Where(r => r.Outcome == o).Select(r => r.Agent));
 
         string failed = Names(HookSetup.Outcome.Failed);
         string removed = Names(HookSetup.Outcome.Removed);
@@ -581,10 +579,8 @@ public partial class SettingsWindow : FluentWindow
             return;
         }
 
-        var (claude, codex) = HookSetup.AddForInstalledAgents();
-        var results = new[] { ("Claude Code", claude), ("Codex", codex) };
-        string Names(HookSetup.Outcome o) =>
-            string.Join(" and ", results.Where(r => r.Item2 == o).Select(r => r.Item1));
+        var results = HookSetup.AddForInstalledAgents();
+        string Names(HookSetup.Outcome o) => JoinNames(results.Where(r => r.Outcome == o).Select(r => r.Agent));
 
         string failed = Names(HookSetup.Outcome.Failed);
         if (failed.Length > 0)
@@ -598,7 +594,7 @@ public partial class SettingsWindow : FluentWindow
         if (added.Length > 0)
         {
             string text = $"Added the hooks for {added}. Restart any open sessions.";
-            if (codex == HookSetup.Outcome.Added)
+            if (results.Contains(("Codex", HookSetup.Outcome.Added)))
                 text += " When Codex asks about AgentLine's hooks, choose Trust all.";
             note.Info(text);
         }
@@ -608,8 +604,15 @@ public partial class SettingsWindow : FluentWindow
         }
         else
         {
-            note.Problem("Neither Claude Code nor Codex seems to be installed for this Windows account.");
+            note.Problem("None of Claude Code, Codex and Antigravity seems to be installed for this Windows account.");
         }
+    }
+
+    // "Claude Code", "Claude Code and Codex", "Claude Code, Codex and Antigravity".
+    private static string JoinNames(IEnumerable<string> names)
+    {
+        var list = names.ToList();
+        return list.Count <= 1 ? string.Concat(list) : string.Join(", ", list.SkipLast(1)) + " and " + list[^1];
     }
 
     // The installer's uninstaller, the one Settings > Apps runs. Inno Setup puts it next to
@@ -661,10 +664,10 @@ public partial class SettingsWindow : FluentWindow
                     SetThreadErrorMode(oldMode, out _);
                 }
             })),
-            "uninstall remove delete hooks claude code codex");
+            "uninstall remove delete hooks claude code codex antigravity");
         // Always shown, so nobody holds back for fear of a broken agent setup. Made first, so
         // it sits above the line for button results.
-        new Note(description).Info("Its hooks are taken out of Claude Code and Codex too. Your own hooks stay.");
+        new Note(description).Info("Its hooks are taken out of Claude Code, Codex and Antigravity too. Your own hooks stay.");
         note = new Note(description);
     }
 
@@ -703,15 +706,17 @@ public partial class SettingsWindow : FluentWindow
         Credit("AgentLine", "Free and open source under the MIT License.", "AgentLine-LICENSE.txt");
         Credit("WPF-UI", "Windows 11 style controls for this window. MIT License, by Leszek Pomianowski "
             + "and WPF UI contributors.", "WPF-UI-LICENSE.txt");
-        Credit("JetBrains Mono", "The font of the elapsed time. SIL Open Font License 1.1, by The JetBrains "
+        Credit("JetBrains Mono", "The font of the second line: project, model and time. SIL Open Font License 1.1, by The JetBrains "
             + "Mono Project Authors.", "JetBrainsMono-OFL.txt");
         Credit(".NET", "The runtime AgentLine is built on (WPF included), installed with it. MIT License, "
             + "by the .NET Foundation and contributors.", "DotNet-LICENSE.txt");
         Credit("Segoe Fluent Icons", "Windows' own icon font, for the icons in the menu and in this window.", null);
-        Credit("Claude logo", "Shown for Claude Code sessions; a trademark of Anthropic. AgentLine is an independent "
-            + "project, not made or endorsed by Anthropic. Shape data from Simple Icons (CC0).", null);
-        Credit("OpenAI logo", "Shown for Codex sessions; a trademark of OpenAI. AgentLine is not made or endorsed "
+        Credit("Claude Code logo", "Shown for Claude Code sessions; a trademark of Anthropic. AgentLine is an independent "
+            + "project, not made or endorsed by Anthropic. Shape data from LobeHub's icon set (MIT).", null);
+        Credit("Codex logo", "Shown for Codex sessions; a trademark of OpenAI. AgentLine is not made or endorsed "
             + "by OpenAI. Shape data from LobeHub's icon set (MIT).", null);
+        Credit("Antigravity logo", "Shown for Antigravity sessions; a trademark of Google LLC. AgentLine is not made or "
+            + "endorsed by Google. Shape data from LobeHub's icon set (MIT).", null);
 
         const string title = "Licences and credits";
         const string description = "Software, fonts and logos AgentLine uses.";
@@ -741,7 +746,7 @@ public partial class SettingsWindow : FluentWindow
         if (!testing && !File.Exists(HookSetup.HookExe))
         {
             _hookStatus.Text = "The hook program isn't installed: run the AgentLine installer again "
-                + "to add it, then restart Claude Code or Codex.";
+                + "to add it, then restart Claude Code, Codex or Antigravity.";
             return;
         }
 
@@ -764,7 +769,7 @@ public partial class SettingsWindow : FluentWindow
 
         if (sessions.Count == 0)
         {
-            _hookStatus.Text = "No Claude Code or Codex session is open. Start one and its last event shows here. "
+            _hookStatus.Text = "No Claude Code, Codex or Antigravity session is open. Start one and its last event shows here. "
                 + "A session that was already open when the hooks were installed needs a restart. "
                 + "Codex asks once to trust AgentLine's hooks: choose Trust all.";
             return;
@@ -1041,8 +1046,7 @@ public partial class SettingsWindow : FluentWindow
         Resources["ToggleSwitchFillOn"] = Shade(1);
         Resources["ToggleSwitchFillOnPointerOver"] = Shade(0.9);
         Resources["ToggleSwitchFillOnPressed"] = Shade(0.8);
-        var knob = new SolidColorBrush(Theme.IsLight ? Colors.White : Color.FromRgb(0x1f, 0x1e, 0x1d));
-        knob.Freeze();
+        var knob = (Brush)FindResource("ToggleKnobOnBrush");
         foreach (string key in new[] { "ToggleSwitchKnobFillOn", "ToggleSwitchKnobFillOnPointerOver",
                      "ToggleSwitchKnobFillOnPressed" })
             Resources[key] = knob;

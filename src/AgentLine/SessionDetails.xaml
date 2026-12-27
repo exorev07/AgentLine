@@ -1,9 +1,10 @@
-<!-- The top of the hover panel: the session the widget shows, in full. The logo in the state
-     colour, the whole action (up to two lines), "project | model" with the time, the folder,
+<!-- The top of the hover panel: the session the widget shows, in full. The logo on its
+     state's tile, the whole action (up to two lines), "project | model" with the time, the folder,
      and a line of stats for the current turn. Filled in by SessionDetails.xaml.cs. -->
 <UserControl x:Class="AgentLine.SessionDetails"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:AgentLine">
     <Grid x:Name="Root">
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="Auto"/>   <!-- state icon -->
@@ -18,9 +19,9 @@
 
         <!-- Lined up with the action's first line, not centred on the block: its top margin is
              set in code (SessionRow.PutLogoBy) so it's level with the letters. The logo's square
-             is the same for every agent's logo. -->
-        <Path x:Name="StateIcon" Data="{StaticResource ClaudeLogo}" Width="14" Height="14"
-              Stretch="Uniform" Fill="{DynamicResource IdleBrush}" VerticalAlignment="Top" Margin="0,0,9,0"/>
+             is the same for every agent's logo. The state shows on a small square behind it
+             (AgentLogo.cs). -->
+        <local:AgentLogo x:Name="StateIcon" Width="14" Height="14" VerticalAlignment="Top" Margin="0,0,9,0"/>
 
         <!-- Wraps, at most two lines: a fixed line height makes MaxHeight exactly two lines,
              and the last one ends in "..." if the text goes on. 14 DIP (the widget's is 12), so

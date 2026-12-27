@@ -1,4 +1,4 @@
-# Builds agentline-hook.exe, runs it against sample Claude Code and Codex events and checks
+# Builds agentline-hook.exe, runs it against sample Claude Code, Codex and Antigravity events and checks
 # the state files it writes. Uses a temporary state folder, so it never touches real state.
 #
 #   powershell -ExecutionPolicy Bypass -File hooks\test-hook.ps1
@@ -263,6 +263,20 @@ try {
     Assert-True 'long API error cut to 120 chars' ($long.Length -eq 120 -and $long.StartsWith('API error: x'))
     Send-Event @{ hook_event_name = 'SessionEnd'; reason = 'exit' }
 
+    # Interrupt (Claude Code 2.1.335+): a denied permission prompt or Esc ends the turn.
+    Send-Event @{ hook_event_name = 'UserPromptSubmit'; prompt = 'delete it'; prompt_id = 'p6' }
+    Send-Event @{ hook_event_name = 'PreToolUse'; tool_name = 'Bash'; tool_input = @{ command = 'rm x' } }
+    Send-Event @{ hook_event_name = 'PermissionRequest'; tool_name = 'Bash'; tool_input = @{ command = 'rm x' } }
+    Assert-State 'permission prompt -> needs you' 'needs_you' 'Needs permission'
+    Send-Event @{ hook_event_name = 'Interrupt'; source = 'user'; reason = 'permission_denied'; via = 'terminal' }
+    Assert-State 'denied -> stopped' 'idle' 'Stopped'
+    Assert-True 'no wait after a denial' ($null -eq (Get-State).PSObject.Properties['needs_you_since'])
+    Send-Event @{ hook_event_name = 'UserPromptSubmit'; prompt = 'go on'; prompt_id = 'p7' }
+    Assert-State 'prompt after a denial -> working' 'working' 'Thinking'
+    Send-Event @{ hook_event_name = 'Interrupt'; source = 'user'; reason = 'stop'; via = 'terminal' }
+    Assert-State 'Esc -> stopped' 'idle' 'Stopped'
+    Send-Event @{ hook_event_name = 'SessionEnd'; reason = 'exit' }
+
     # Stats for the hover panel: tool calls and distinct edited files this turn, and the mode.
     Send-Event @{ hook_event_name = 'SessionStart'; source = 'startup' }
     $s = Get-State
@@ -413,8 +427,10 @@ try {
     Send-Event @{ hook_event_name = 'PermissionRequest'; turn_id = 't1'; model = 'gpt-6.3-astra'; tool_name = 'Bash'; tool_input = @{ command = 'curl https://example.com' } }
     Assert-State 'codex: permission request -> needs you' 'needs_you' 'Needs permission'
     Assert-True 'codex: wait start recorded' ($null -ne (Get-State).PSObject.Properties['needs_you_since'])
-    Send-Event @{ hook_event_name = 'PreModelRequest'; turn_id = 't1'; model = 'gpt-6.3-astra'; kind = 'sampling' }
-    Assert-State 'codex: model request never clears a wait' 'needs_you' 'Needs permission'
+    Send-Event @{ hook_event_name = 'PreModelRequest'; turn_id = 't1'; model = 'gpt-6.3-astra'; kind = 'background_compaction' }
+    Assert-State 'codex: background compaction leaves a wait' 'needs_you' 'Needs permission'
+    Send-Event @{ hook_event_name = 'PreModelRequest'; turn_id = 't1'; model = 'gpt-6.3-astra'; kind = 'sampling'; agent_id = 'a1'; agent_type = 'worker' }
+    Assert-State 'codex: a sub-agent model request leaves a wait' 'needs_you' 'Needs permission'
     Send-Event @{ hook_event_name = 'UserPromptSubmit'; prompt = 'also'; turn_id = 't1'; model = 'gpt-6.3-astra' }
     Assert-State 'codex: mid-turn message (same turn id) changes nothing' 'needs_you' 'Needs permission'
     Assert-True 'codex: mid-turn message keeps the clock' ((Get-State).turn_started_at -eq $turn)
@@ -422,6 +438,18 @@ try {
     Assert-State 'codex: approved tool finished -> working' 'working' 'Running curl https://example.com'
     Send-Event @{ hook_event_name = 'PostToolUse'; turn_id = 't1'; model = 'gpt-6.3-astra'; tool_name = 'Bash'; tool_input = @{ command = 'ls' }; tool_response = 'ok' }
     Assert-State 'codex: other tool results change nothing' 'working' 'Running curl https://example.com'
+
+    # A long approved command: Codex calls the model ~10 s in, before PostToolUse. And a request
+    # Codex's own reviewer rejects: no tool runs, the next model call is the only sign.
+    Send-Event @{ hook_event_name = 'PreToolUse'; turn_id = 't1'; model = 'gpt-6.3-astra'; tool_name = 'Bash'; tool_input = @{ command = 'Start-Sleep 20' } }
+    Send-Event @{ hook_event_name = 'PermissionRequest'; turn_id = 't1'; model = 'gpt-6.3-astra'; tool_name = 'Bash'; tool_input = @{ command = 'Start-Sleep 20' } }
+    Send-Event @{ hook_event_name = 'PreModelRequest'; turn_id = 't1'; model = 'gpt-6.3-astra'; kind = 'sampling'; attempt_number = 1 }
+    Assert-State 'codex: model request after a permission request ends the wait' 'working' 'Thinking'
+    Assert-True 'codex: no wait left' ($null -eq (Get-State).PSObject.Properties['needs_you_since'])
+    Send-Event @{ hook_event_name = 'PostToolUse'; turn_id = 't1'; model = 'gpt-6.3-astra'; tool_name = 'Bash'; tool_input = @{ command = 'Start-Sleep 20' }; tool_response = 'ok' }
+    Assert-State 'codex: its PostToolUse then changes nothing' 'working' 'Thinking'
+    Send-Event @{ hook_event_name = 'PreModelRequest'; turn_id = 't1'; model = 'gpt-6.3-astra'; kind = 'sampling' }
+    Assert-State 'codex: a model request while working changes nothing' 'working' 'Thinking'
 
     Send-Event @{ hook_event_name = 'Stop'; turn_id = 't1'; model = 'gpt-6-luna'; last_assistant_message = 'All done' }
     Assert-State 'codex: stop -> done' 'idle' 'Done'
@@ -545,10 +573,269 @@ try {
     $hookArgs = @('--agent', 'claude-code')
     $file = $plainFile
     Send-Event @{ hook_event_name = 'UserPromptSubmit'; prompt = 'hi' }
-    Send-Event @{ hook_event_name = 'Interrupt' }
     Send-Event @{ hook_event_name = 'PostModelRequest'; status = 'failed' }
     Assert-State 'claude code ignores Codex-only events (--agent claude-code works too)' 'working' 'Thinking'
     Send-Event @{ hook_event_name = 'SessionEnd'; reason = 'exit' }
+
+    # ---------------------------------------------------------------- Antigravity
+    # Antigravity's CLI runs "--agent antigravity --event <Event>". Payloads shaped like the ones
+    # agy 1.6.4 sent in a live session (made-up values): camelCase, the tool in toolCall.
+    Write-Host 'Antigravity'
+    $hookArgs = @()
+    $cid = 'aaaaaaaa-1111-2222-3333-444444444444'
+    $file = Join-Path $stateDir "antigravity-$cid.json"
+    $script:agyOut = ''
+    function Send-Agy([string]$event, [hashtable]$evt = @{}, [string]$conversation = $cid, [string]$root = '') {
+        if ($root -eq '') { $root = $conversation }
+        $base = @{ conversationId = $conversation; rootConversationId = $root; cwd = $cwd; workspacePaths = @($cwd)
+            modelName = 'gemini-helium-low'; hookEventName = $event; lastUserInput = 'secret prompt text'
+            transcriptPath = 'C:\ignored.jsonl'; artifactDirectoryPath = 'C:\ignored-artifacts' }
+        foreach ($k in $evt.Keys) { $base[$k] = $evt[$k] }
+        $json = $base | ConvertTo-Json -Depth 6 -Compress
+        $script:agyOut = ($json | & $hook --agent antigravity --event $event) -join ''
+        if ($LASTEXITCODE -ne 0) { throw "hook exited with $LASTEXITCODE" }
+    }
+    function New-AgyTool([string]$name, [hashtable]$toolArgs = @{}) { @{ toolCall = @{ id = 'call_1'; name = $name; args = $toolArgs }; stepIdx = 2 } }
+    function New-AgyStop([string]$reason = 'NO_TOOL_CALL', [bool]$fullyIdle = $true, [string]$err = '') {
+        @{ executionNum = 0; terminationReason = $reason; error = $err; fullyIdle = $fullyIdle; continuationActive = $false }
+    }
+
+    # It must answer on stdout every time, before anything else: old agy builds blocked the
+    # tool when a PreToolUse hook printed nothing or {}.
+    Send-Agy 'PreToolUse' (New-AgyTool 'read_file' @{ Path = 'C:\work\my-project\a.py' })
+    Assert-True 'agy: PreToolUse prints allow' ($script:agyOut -eq '{"decision":"allow"}')
+    Remove-Item $file
+    $out = ('not json' | & $hook --agent antigravity --event PreToolUse) -join ''
+    Assert-True 'agy: garbage input still prints allow and exits 0' ($out -eq '{"decision":"allow"}' -and $LASTEXITCODE -eq 0)
+    $out = ('' | & $hook --agent antigravity --event Stop) -join ''
+    Assert-True 'agy: empty input prints {} for other events' ($out -eq '{}')
+    $out = ('{}' | & $hook --agent claude-code) -join ''
+    Assert-True 'claude code: still prints nothing' ($out -eq '')
+
+    Send-Agy 'SessionStart'
+    Assert-True 'agy: SessionStart prints {}' ($script:agyOut -eq '{}')
+    Assert-State 'agy: session start -> idle, ready' 'idle' 'Ready'
+    $s = Get-State
+    Assert-True 'agy: own file name, prefixed' (Test-Path $file)
+    Assert-True 'agy: agent field' ($s.agent -eq 'antigravity')
+    Assert-True 'agy: model stored' ($s.model -eq 'gemini-helium-low')
+    Assert-True 'agy: project from cwd' ($s.project -eq 'my-project')
+    $raw = Get-Content $file -Raw
+    Assert-True 'agy: prompt text, transcript and artifact paths not stored' (-not ($raw.Contains('secret') -or $raw.Contains('ignored')))
+
+    Send-Agy 'PreInvocation' @{ invocationNum = 0; initialNumSteps = 1 }
+    Assert-State 'agy: first model call -> working' 'working' 'Thinking'
+    $turn = (Get-State).turn_started_at
+    Start-Sleep -Milliseconds 50
+    Send-Agy 'PreToolUse' (New-AgyTool 'read_file' @{ Path = 'C:\work\my-project\README.md'; StartLine = '1' })
+    Assert-State 'agy: read_file' 'working' 'Reading README.md'
+    Send-Agy 'PostToolUse' ((New-AgyTool 'read_file' @{ Path = 'C:\work\my-project\README.md' }) + @{ result = 'file text'; error = '' })
+    Assert-State 'agy: PostToolUse changes nothing' 'working' 'Reading README.md'
+    Send-Agy 'PreInvocation' @{ invocationNum = 1; initialNumSteps = 1 }
+    Assert-State 'agy: a later model call changes nothing' 'working' 'Reading README.md'
+    Assert-True 'agy: turn clock kept within the turn' ((Get-State).turn_started_at -eq $turn)
+    Send-Agy 'PreToolUse' (New-AgyTool 'edit_file' @{ Path = 'C:\work\my-project\src\app.py'; Target = 'a'; Replacement = 'b' })
+    Assert-State 'agy: edit_file' 'working' 'Editing app.py'
+    Send-Agy 'PreToolUse' (New-AgyTool 'edit_file' @{ Path = 'c:/work/my-project/SRC/app.py'; Target = 'c'; Replacement = 'd' })
+    Send-Agy 'PreToolUse' (New-AgyTool 'write_to_file' @{ TargetFile = 'C:\work\my-project\notes.md' })
+    Assert-State 'agy: write_to_file (docs name)' 'working' 'Writing notes.md'
+    Send-Agy 'PreToolUse' (New-AgyTool 'run_command' @{ CommandLine = 'python -m unittest'; WaitMsBeforeAsync = 500; toolSummary = 'Run unit tests' })
+    Assert-State 'agy: run_command with its summary' 'working' 'Run unit tests'
+    Send-Agy 'PreToolUse' (New-AgyTool 'run_command' @{ CommandLine = 'deploy --token abc' })
+    Assert-State 'agy: run_command without a summary, secrets hidden' 'working' 'Running deploy --token ***'
+    Send-Agy 'PreToolUse' (New-AgyTool 'browser_click' @{ toolSummary = 'Click sign in' })
+    Assert-State 'agy: browser tools' 'working' 'Using the browser'
+    Send-Agy 'PreToolUse' (New-AgyTool 'grep_search' @{ toolSummary = 'Search for TODO' })
+    Assert-State 'agy: other tools show their summary' 'working' 'Search for TODO'
+    Send-Agy 'PreToolUse' (New-AgyTool 'list_dir' @{})
+    Assert-State 'agy: other tools without a summary' 'working' 'Using list_dir'
+    $s = Get-State
+    Assert-True 'agy: every tool call counts' ($s.turn_tool_calls -eq 9)
+    Assert-True 'agy: edited files counted once each (case, slashes)' (@($s.turn_files).Count -eq 2)
+
+    Send-Agy 'PreToolUse' (New-AgyTool 'ask_question' @{ questions = @(@{ question = 'Which one?' }) })
+    Assert-State 'agy: ask_question -> needs you' 'needs_you' 'Has a question'
+    Assert-True 'agy: wait start recorded' ($null -ne (Get-State).PSObject.Properties['needs_you_since'])
+    Send-Agy 'PostToolUse' ((New-AgyTool 'ask_question' @{}) + @{ result = 'the secret answer'; error = '' })
+    Assert-State 'agy: question answered -> working' 'working' 'Thinking'
+    Assert-True 'agy: the answer is not stored' (-not ((Get-Content $file -Raw).Contains('answer')))
+
+    Send-Agy 'Stop' (New-AgyStop)
+    Assert-True 'agy: Stop prints {}' ($script:agyOut -eq '{}')
+    Assert-State 'agy: stop -> done' 'idle' 'Done'
+    Assert-True 'agy: counts kept after the turn ends' ((Get-State).turn_tool_calls -eq 10)
+
+    # The next prompt: PreInvocation 0 again (no SessionStart), with another model after /model.
+    Send-Agy 'PreInvocation' @{ invocationNum = 0; modelName = 'gemini-4-hydrogen-medium' }
+    Assert-State 'agy: next prompt -> new turn' 'working' 'Thinking'
+    $s = Get-State
+    Assert-True 'agy: new turn resets the counts' ($s.turn_tool_calls -eq 0 -and @($s.turn_files).Count -eq 0)
+    Assert-True 'agy: model follows the events (no event on /model)' ($s.model -eq 'gemini-4-hydrogen-medium')
+
+    # Esc or a denied prompt fire nothing: the next prompt's first model call starts a turn.
+    Send-Agy 'PreToolUse' (New-AgyTool 'run_command' @{ CommandLine = 'rm x' })
+    $turn = (Get-State).turn_started_at
+    Start-Sleep -Milliseconds 50
+    Send-Agy 'PreInvocation' @{ invocationNum = 0 }
+    Assert-State 'agy: after a denial, the next prompt starts a turn' 'working' 'Thinking'
+    Assert-True 'agy: and restarts the clock' ((Get-State).turn_started_at -ne $turn)
+
+    # A subagent: its own conversation id, rootConversationId = the session's.
+    $child = 'bbbbbbbb-1111-2222-3333-444444444444'
+    $childFile = Join-Path $stateDir "antigravity-$child.json"
+    Send-Agy 'PreToolUse' (New-AgyTool 'invoke_subagent' @{ Prompt = 'secret instructions'; Role = 'README Reader'; TypeName = 'research' })
+    Assert-State 'agy: invoke_subagent shows its role' 'working' 'Agent: README Reader'
+    $turn = (Get-State).turn_started_at
+    Send-Agy 'Stop' (New-AgyStop 'NO_TOOL_CALL' $false)
+    Assert-State 'agy: a Stop while a subagent runs keeps working' 'working' 'Agent: README Reader'
+    Send-Agy 'SessionStart' @{ modelName = 'gemini-other' } $child $cid
+    Send-Agy 'PreInvocation' @{ invocationNum = 0 } $child $cid
+    Assert-True 'agy: a subagent gets no file of its own' (-not (Test-Path $childFile))
+    Assert-State 'agy: subagent start and model calls change nothing' 'working' 'Agent: README Reader'
+    Send-Agy 'PreToolUse' ((New-AgyTool 'read_file' @{ Path = 'C:\work\my-project\README.md' }) + @{ modelName = 'gemini-other' }) $child $cid
+    Assert-True 'agy: subagent tools print allow too' ($script:agyOut -eq '{"decision":"allow"}')
+    Assert-State 'agy: subagent tool shows on the session' 'working' 'Reading README.md'
+    Assert-True 'agy: not the subagent model' ((Get-State).model -ne 'gemini-other')
+    Send-Agy 'PreToolUse' (New-AgyTool 'send_message' @{ Message = 'secret findings'; Recipient = $cid }) $child $cid
+    Assert-State 'agy: subagent reporting back' 'working' 'Agent reporting back'
+    Send-Agy 'PreInvocation' @{ invocationNum = 0 }
+    Assert-State 'agy: session resumes after its subagent' 'working' 'Thinking'
+    $s = Get-State
+    Assert-True 'agy: same prompt, so the same turn (clock and counts kept)' ($s.turn_started_at -eq $turn -and $s.turn_tool_calls -eq 3)
+    Assert-True 'agy: secrets of the subagent not stored' (-not ((Get-Content $file -Raw).Contains('secret')))
+    Send-Agy 'Stop' (New-AgyStop) $child $cid
+    Assert-State 'agy: subagent Stop while the session works changes nothing' 'working' 'Thinking'
+    Send-Agy 'Stop' (New-AgyStop)
+    Assert-State 'agy: then the final Stop -> done' 'idle' 'Done'
+
+    # The other way round: the subagent's final Stop just before the session's, which then says
+    # fullyIdle false. Seen live.
+    Send-Agy 'PreInvocation' @{ invocationNum = 0 }
+    Send-Agy 'PreToolUse' (New-AgyTool 'invoke_subagent' @{ Role = 'Checker' })
+    Send-Agy 'Stop' (New-AgyStop 'NO_TOOL_CALL' $false)
+    Send-Agy 'PreToolUse' (New-AgyTool 'send_message' @{}) $child $cid
+    Send-Agy 'PreInvocation' @{ invocationNum = 0 }
+    Send-Agy 'Stop' (New-AgyStop) $child $cid
+    Assert-State 'agy: subagent done while the session still works: no change yet' 'working' 'Thinking'
+    Send-Agy 'PreInvocation' @{ invocationNum = 1 }
+    Send-Agy 'Stop' (New-AgyStop 'NO_TOOL_CALL' $false)
+    Assert-State 'agy: then the session''s Stop counts as final' 'idle' 'Done'
+    # But a tool call of the session's own in between: its Stop must be the final one.
+    Send-Agy 'PreInvocation' @{ invocationNum = 0 }
+    Send-Agy 'Stop' (New-AgyStop) $child $cid
+    Send-Agy 'PreToolUse' (New-AgyTool 'invoke_subagent' @{ Role = 'Second' })
+    Send-Agy 'Stop' (New-AgyStop 'NO_TOOL_CALL' $false)
+    Assert-State 'agy: a not-final Stop after other work keeps working' 'working' 'Agent: Second'
+    Send-Agy 'Stop' (New-AgyStop) $child $cid
+    Assert-State 'agy: until its subagent stops' 'idle' 'Done'
+    Send-Agy 'PreInvocation' @{ invocationNum = 0 }
+    Send-Agy 'Stop' (New-AgyStop 'NO_TOOL_CALL' $true)
+    Send-Agy 'PreInvocation' @{ invocationNum = 0 }
+    Send-Agy 'Stop' (New-AgyStop) $child $cid
+    Send-Agy 'Stop' @{ executionNum = 0; terminationReason = 'NO_TOOL_CALL'; error = ''; fullyIdle = $false; continuationActive = $true }
+    Assert-State 'agy: a continuation keeps working even after a subagent stopped' 'working' 'Thinking'
+    Send-Agy 'Stop' (New-AgyStop)
+    # Seen live: the session's last Stop is not final (its subagent is still finishing), and
+    # the subagent's Stop is the turn's last event. That one ends the turn.
+    Send-Agy 'PreInvocation' @{ invocationNum = 0 }
+    Send-Agy 'PreToolUse' (New-AgyTool 'invoke_subagent' @{ Role = 'Checker' })
+    Send-Agy 'Stop' (New-AgyStop 'NO_TOOL_CALL' $false)
+    Send-Agy 'PreToolUse' (New-AgyTool 'send_message' @{}) $child $cid
+    Send-Agy 'PreInvocation' @{ invocationNum = 0 }
+    Send-Agy 'Stop' (New-AgyStop 'NO_TOOL_CALL' $false)
+    Assert-State 'agy: session stopped while its subagent finishes' 'working' 'Thinking'
+    Send-Agy 'Stop' (New-AgyStop 'NO_TOOL_CALL' $false) $child $cid
+    Assert-State 'agy: a subagent Stop that is not final changes nothing' 'working' 'Thinking'
+    Send-Agy 'Stop' (New-AgyStop) $child $cid
+    Assert-State 'agy: then the subagent''s final Stop -> done' 'idle' 'Done'
+    $turn = (Get-State).turn_started_at
+    $calls = (Get-State).turn_tool_calls
+    # Should the subagent stop just before the session goes on, the session's next model call
+    # continues the same turn.
+    Send-Agy 'PreInvocation' @{ invocationNum = 0 }
+    $s = Get-State
+    Assert-True 'agy: session going on at once after that -> same turn' ($s.state -eq 'working' -and $s.turn_started_at -eq $turn -and $s.turn_tool_calls -eq $calls)
+    Send-Agy 'Stop' (New-AgyStop)
+    # A new prompt later starts a new turn (the time is set back here to stand for "later").
+    Send-Agy 'PreInvocation' @{ invocationNum = 0 }
+    Send-Agy 'PreToolUse' (New-AgyTool 'invoke_subagent' @{ Role = 'Checker' })
+    Send-Agy 'Stop' (New-AgyStop 'NO_TOOL_CALL' $false)
+    Send-Agy 'Stop' (New-AgyStop) $child $cid
+    Assert-True 'agy: (ended by the subagent''s Stop)' ((Get-State).event -eq 'SubagentStop' -and (Get-State).turn_tool_calls -eq 1)
+    $raw = (Get-Content $file -Raw) -replace '"updated_at":"[^"]+"', '"updated_at":"2026-01-01T00:00:00.000Z"'
+    [IO.File]::WriteAllText($file, $raw)
+    Send-Agy 'PreInvocation' @{ invocationNum = 0 }
+    Assert-True 'agy: a later prompt after that -> new turn' ((Get-State).turn_tool_calls -eq 0)
+    Send-Agy 'Stop' (New-AgyStop)
+    # A subagent killed in /agents fires nothing (seen live): the session's not-final Stop is its
+    # last event. The next prompt, a while later, is a new turn; right after its subagent's
+    # report it is the same turn (tested above).
+    Send-Agy 'PreInvocation' @{ invocationNum = 0 }
+    Send-Agy 'PreToolUse' (New-AgyTool 'invoke_subagent' @{ Role = 'Sleeper' })
+    Send-Agy 'Stop' (New-AgyStop 'NO_TOOL_CALL' $false)
+    Send-Agy 'PreToolUse' (New-AgyTool 'run_command' @{ CommandLine = 'sleep 120'; toolSummary = 'Sleep' }) $child $cid
+    Assert-State 'agy: (subagent running, then killed)' 'working' 'Sleep'
+    $raw = (Get-Content $file -Raw) -replace '"updated_at":"[^"]+"', '"updated_at":"2026-01-01T00:00:00.000Z"'
+    [IO.File]::WriteAllText($file, $raw)
+    Send-Agy 'PreInvocation' @{ invocationNum = 0 }
+    $s = Get-State
+    Assert-True 'agy: next prompt after a killed subagent -> new turn' ($s.state -eq 'working' -and $s.action -eq 'Thinking' -and $s.turn_tool_calls -eq 0 -and $s.turn_started_at -ne '2026-01-01T00:00:00.000Z')
+    Send-Agy 'Stop' (New-AgyStop)
+    Assert-State 'agy: and its Stop ends it' 'idle' 'Done'
+    Remove-Item $file
+    Send-Agy 'PreToolUse' (New-AgyTool 'read_file' @{ Path = 'x.py' }) $child $cid
+    Assert-True 'agy: a subagent never creates the session file' (@(Get-ChildItem $stateDir -Filter 'antigravity-*.json').Count -eq 0)
+
+    # Resumed (agy -c): no SessionStart, so any event can create the file.
+    Send-Agy 'PreInvocation' @{ invocationNum = 2 }
+    Assert-State 'agy: resumed conversation -> working' 'working' 'Thinking'
+
+    # Stop reasons.
+    Send-Agy 'Stop' (New-AgyStop 'ERROR' $true "RESOURCE_EXHAUSTED: quota exceeded`nretry later")
+    Assert-State 'agy: error -> API error' 'needs_you' 'API error: RESOURCE_EXHAUSTED: quota exceeded'
+    # Seen live (agy 1.6.4 behind a proxy that refused): the URL goes, so the cause fits.
+    Send-Agy 'Stop' (New-AgyStop 'ERROR' $true 'generating and executing: request failed: Post "https://example.googleapis.com/v1internal:streamGenerateContent?alt=sse": Bad Gateway')
+    Assert-State 'agy: URL left out of an error' 'needs_you' 'API error: generating and executing: request failed: Post: Bad Gateway'
+    Send-Agy 'Stop' (New-AgyStop 'ERROR' $true 'error sending request for url (https://example.com/v1/responses)')
+    Assert-State 'agy: URL in brackets left out too' 'needs_you' 'API error: error sending request for url'
+    Send-Agy 'PreInvocation' @{ invocationNum = 0 }
+    Assert-State 'agy: resending after an error starts a turn' 'working' 'Thinking'
+    Send-Agy 'Stop' (New-AgyStop 'ERROR')
+    Assert-State 'agy: error without text' 'needs_you' 'API error'
+    Send-Agy 'Stop' (New-AgyStop 'MAX_INVOCATIONS')
+    Assert-State 'agy: step limit' 'needs_you' 'Stopped: step limit reached'
+    Send-Agy 'Stop' (New-AgyStop 'MAX_TOKEN_BUDGET_EXCEEDED')
+    Assert-State 'agy: token budget' 'needs_you' 'Stopped: token budget reached'
+    Send-Agy 'Stop' (New-AgyStop 'USER_CANCELED')
+    Assert-State 'agy: cancelled -> stopped' 'idle' 'Stopped'
+    Send-Agy 'Stop' (New-AgyStop 'SOMETHING_NEW')
+    Assert-State 'agy: an unknown reason -> done' 'idle' 'Done'
+    Send-Agy 'PostInvocation' @{ invocationNum = 0 }
+    Assert-State 'agy: PostInvocation changes nothing' 'idle' 'Done'
+    Remove-Item $file
+
+    # No cwd (no workspace): the first workspace folder.
+    Send-Agy 'SessionStart' @{ cwd = ''; workspacePaths = @('C:\work\other-project') }
+    Assert-True 'agy: project from workspacePaths when cwd is empty' ((Get-State).project -eq 'other-project')
+    Remove-Item $file
+
+    # The process: agy.exe, the hook's grandparent (agy -> cmd.exe -> hook). /new starts a new
+    # conversation in the same agy.exe, firing nothing for the old one: SessionStart drops it.
+    $env:AGENTLINE_PROCESS_NAMES = "$($me.ProcessName).exe"
+    Send-Agy 'SessionStart'
+    Send-Agy 'PreInvocation' @{ invocationNum = 0 }
+    Assert-True 'agy: records the process id' ((Get-State).agent_pid -eq $PID)
+    $otherFile = Join-Path $stateDir 'antigravity-other-agy.json'
+    Set-Content $otherFile -Encoding UTF8 -Value '{"version":1,"agent":"antigravity","session_id":"other-agy","state":"idle","action":"Done","agent_pid":4242,"agent_started_at":"2026-12-01T10:00:00.0000000Z"}'
+    $codexFile = Join-Path $stateDir "codex-$sid.json"
+    Copy-Item $file $codexFile
+    $new = 'cccccccc-1111-2222-3333-444444444444'
+    Send-Agy 'SessionStart' @{} $new
+    Assert-True 'agy: a new conversation in the same agy.exe drops the old one' (-not (Test-Path $file))
+    Assert-True 'agy: the new one gets its file' (Test-Path (Join-Path $stateDir "antigravity-$new.json"))
+    Assert-True 'agy: other agy processes and other agents are left alone' ((Test-Path $otherFile) -and (Test-Path $codexFile))
+    $env:AGENTLINE_PROCESS_NAMES = $null
+    Remove-Item $otherFile, $codexFile, (Join-Path $stateDir "antigravity-$new.json")
 
     Write-Host 'Hostile input'
     $hookArgs = @('--agent', 'codex')

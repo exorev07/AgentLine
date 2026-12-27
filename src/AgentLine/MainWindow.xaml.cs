@@ -123,7 +123,7 @@ public partial class MainWindow : Window
         Row.DropModelWhenCramped();   // a crowded taskbar narrows the box: cut the project first
         Row.MonospaceLineTwo();       // project | model in the time's font
         Row.BriefTimes();             // "Now", "12m ago": the box is short of room
-        Row.MoveLogoInto(LogoTile);   // the logo sits in the tile at the box's left edge
+        Row.MoveLogoInto(LogoTile, TileWash);   // the logo sits in the tile at the box's left edge
         _flyout = new FlyoutWindow();
         _foregroundChanged = OnForegroundChanged;
 
@@ -227,6 +227,9 @@ public partial class MainWindow : Window
     {
         bool hadSession = _hasSession;
         string key = ShowCurrentSession();
+        // A finished session is green until the user has seen it (DoneSeen): a newly finished
+        // one is looked at at once, the rest every two seconds. Redraws again if that changes.
+        DoneSeen.Check(_sessions, Render);
         UpdateWidth(key);
 
         // Show or hide the box at once when the first session opens or the last one ends.
@@ -269,6 +272,9 @@ public partial class MainWindow : Window
             Row.StopPulse();
             return "none";
         }
+        // The amber flash runs forever: not while the box is hidden (paused, or no room), where
+        // it would keep WPF drawing frames for nothing. The first redraw once it shows starts it.
+        Row.FlashAllowed = Visibility == Visibility.Visible;
         return Row.Show(_sessions[0], now);
     }
 
@@ -376,6 +382,7 @@ public partial class MainWindow : Window
         if (_menuOpen)
             Box.ContextMenu.IsOpen = false;
         CloseFlyout();
+        Row.StopPulse();
         Visibility = Visibility.Hidden;
     }
 
@@ -461,11 +468,14 @@ public partial class MainWindow : Window
         // and the empty text row takes no room.
         bool logoOnly = layout == RowLayout.LogoOnly;
         Box.Padding = logoOnly ? new Thickness(0) : TextPadding;
-        System.Windows.Controls.Grid.SetColumnSpan(LogoTile, logoOnly ? 3 : 1);
+        foreach (var layer in new[] { TileBack, TileWash, LogoTile })
+            System.Windows.Controls.Grid.SetColumnSpan(layer, logoOnly ? 3 : 1);
         if (logoOnly)
-            LogoTile.Background = System.Windows.Media.Brushes.Transparent;
+            TileBack.Background = System.Windows.Media.Brushes.Transparent;
         else
-            LogoTile.SetResourceReference(System.Windows.Controls.Border.BackgroundProperty, "WidgetTileBrush");
+            TileBack.SetResourceReference(System.Windows.Controls.Border.BackgroundProperty, "WidgetTileBrush");
+        // The state's tint covers the whole square then, so it's rounded on every corner like the box.
+        TileWash.CornerRadius = logoOnly ? new CornerRadius(4) : new CornerRadius(4, 0, 0, 4);
         Row.Visibility = logoOnly ? Visibility.Collapsed : Visibility.Visible;
         if (!logoOnly)
             Row.Remeasure();   // its insides were sized while hidden; see Remeasure

@@ -1,0 +1,13 @@
+<!--
+  The Antigravity logo in its own colours, for Antigravity sessions. Its colours are soft blurred
+  patches, which WPF can't draw as shapes, so it's a picture: AntigravityLogo.png, 96 x 96 pixels,
+  drawn from the "antigravity-color" icon of LobeHub's icon set (github.com/lobehub/lobe-icons,
+  MIT). Shown at 20 DIP, so it stays sharp up to 480% scale. The logo is a trademark of Google LLC
+  and is not covered by this project's license (see README.md).
+
+  The shape alone, drawn grey while a session is quiet, is AntigravityLogo in AntigravityLogo.xaml.
+-->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <BitmapImage x:Key="AntigravityColourLogo" UriSource="pack://application:,,,/Assets/AntigravityLogo.png"/>
+</ResourceDictionary>

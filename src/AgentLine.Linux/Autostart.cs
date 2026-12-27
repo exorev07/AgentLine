@@ -86,7 +86,7 @@ public static class Autostart
         text.Append("[Desktop Entry]\n");
         text.Append("Type=Application\n");
         text.Append("Name=AgentLine\n");
-        text.Append("Comment=Shows what Claude Code and Codex are doing, in the panel\n");
+        text.Append("Comment=Shows what Claude Code, Codex and Antigravity are doing, in the panel\n");
         text.Append("Exec=").Append(string.Join(" ", SelfLaunch.Words().Select(DesktopQuote))).Append('\n');
         text.Append("Terminal=false\n");
         text.Append("X-GNOME-Autostart-enabled=").Append(on ? "true" : "false").Append('\n');
@@ -113,7 +113,9 @@ public static class Autostart
     }
 
     // The desktop entry spec's quoting for Exec: in double quotes, with " ` $ \ escaped, and
-    // % doubled (a field code otherwise).
+    // % doubled (a field code otherwise). The whole value is then read as a string, whose own
+    // escapes come first, so each of those backslashes is written doubled: \\$ in the file is \$
+    // to the Exec rules. (A single \$ is an escape GLib refuses, and the entry wouldn't run.)
     internal static string DesktopQuote(string word)
     {
         word = word.Replace("%", "%%");
@@ -122,7 +124,8 @@ public static class Autostart
         var sb = new StringBuilder("\"");
         foreach (char c in word)
         {
-            if (c is '"' or '`' or '$' or '\\') sb.Append('\\');
+            if (c is '"' or '`' or '$') sb.Append("\\\\");   // two backslashes, then the character
+            else if (c == '\\') sb.Append("\\\\\\");     // three, then this one: four in all
             sb.Append(c);
         }
         return sb.Append('"').ToString();
@@ -162,7 +165,7 @@ public static class AppMenuEntry
         text.Append("[Desktop Entry]\n");
         text.Append("Type=Application\n");
         text.Append("Name=AgentLine\n");
-        text.Append("Comment=Shows what Claude Code and Codex are doing, in the panel: settings\n");
+        text.Append("Comment=Shows what Claude Code, Codex and Antigravity are doing, in the panel: settings\n");
         text.Append("Exec=").Append(string.Join(" ", SelfLaunch.Words().Append("settings").Select(Autostart.DesktopQuote))).Append('\n');
         text.Append("Icon=").Append(File.Exists(icon) ? icon : "preferences-system").Append('\n');
         text.Append("Terminal=false\n");

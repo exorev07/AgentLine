@@ -32,7 +32,7 @@ links only against glibc (`libc`, `libm`); built on Ubuntu 24.04 it needs glibc 
   default state folder that an older version left open to other accounts.
 - **Finding the agent's process:** the parent chain is read from `/proc/<pid>/stat`, and
   processes are matched by their name there (`comm`): `claude` or `node` for Claude Code,
-  `codex` for Codex. Not by the exe's file name: Claude Code's native exe is a file named after
+  `codex` for Codex, `agy` for Antigravity's CLI (not yet seen live on Linux). Not by the exe's file name: Claude Code's native exe is a file named after
   its version (`~/.local/share/claude/versions/<version>`). Codex's daemon check looks for
   `/app-server-daemon/` in the exe's path (`/proc/<pid>/exe`).
 - **Start time:** `btime` from `/proc/stat` plus the process's start (field 22 of its `stat`)
@@ -54,6 +54,8 @@ links only against glibc (`libc`, `libm`); built on Ubuntu 24.04 it needs glibc 
   process in the terminal, in both the TUI and `codex exec`: no `node` process in between and no
   app-server daemon. Codex loads hooks from a project's `.codex/` only once that folder is
   trusted; hooks from `~/.codex/hooks.json` don't need that.
+- **Antigravity CLI** is set up (`--agent antigravity --event <Event>`, run through `sh`) but
+  not yet tried on Linux.
 
 Linux support is experimental: so far it's been tried on Linux Mint 22.3 (XFCE on X11). Setting
 up the hook entries, and reading the state files for status bars: `agentline`, in

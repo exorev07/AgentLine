@@ -5,9 +5,11 @@ using System.Windows.Automation;
 namespace AgentLine;
 
 /// <summary>
-/// Finds the window a session's agent (Claude Code, Codex) runs in (a terminal or VS Code) and brings it to
-/// the front, and in Windows Terminal also switches to the session's tab. Only asks Windows
-/// about processes, windows and their titles; reads nothing from inside them.
+/// Finds the window a session's agent (Claude Code, Codex, Antigravity) runs in (a terminal or VS Code) and
+/// brings it to the front, in Windows Terminal also switches to the session's tab, in herdr to its pane
+/// (`Herdr.cs`) and in Orca to its terminal (`Orca.cs`). Only asks Windows (and herdr or Orca) about
+/// processes, windows and their titles;
+/// reads nothing from inside them.
 /// </summary>
 public static class TerminalWindow
 {
@@ -22,9 +24,46 @@ public static class TerminalWindow
     /// </summary>
     public static bool Focus(SessionState session)
     {
-        IntPtr hwnd = Find(session, out string? tabTitle);
-        if (hwnd == IntPtr.Zero)
-            return false;
+        DoneSeen.MarkSeen(session);   // brought up: its finished turn is no longer new (green)
+        IntPtr hwnd = Find(session, out string? tabTitle, out Herdr.Server? herdr, out bool unsure);
+
+        // herdr: switch it to the session's pane, even if its window wasn't found (it may be
+        // in front already). That runs herdr a few times, so off the UI thread.
+        if (herdr != null && session.AgentPid is int pid)
+        {
+            if (unsure)
+            {
+                // Several herdr sessions have windows open and which one shows this session
+                // isn't known yet: switching the pane finds that out from herdr, so bring up the
+                // window after it. Windows still lets us: the click was the last input.
+                Task.Run(() =>
+                {
+                    Herdr.FocusPane(herdr, pid, ProcessList());
+                    IntPtr window = Find(session, out string? title, out _, out _);
+                    if (window != IntPtr.Zero)
+                        BringUp(window, title);
+                });
+                return true;
+            }
+            Task.Run(() => Herdr.FocusPane(herdr, pid, ProcessList()));
+        }
+
+        // Orca: switch it to the session's terminal tab as well, found by the console's title
+        // (Orca.cs). That runs Orca's command line twice (~300 ms each), so off the UI thread.
+        if (herdr == null && session.AgentPid is int orcaPid && OrcaCli(orcaPid) is string cli)
+        {
+            ReadConsole(orcaPid, out string title);
+            if (title.Length > 0)
+                Task.Run(() => Orca.ShowTerminal(cli, title));
+        }
+
+        return hwnd != IntPtr.Zero && BringUp(hwnd, tabTitle);
+    }
+
+    // Brings a window to the front, restoring it if minimized, and in Windows Terminal switches
+    // to the tab named tabTitle (if given).
+    private static bool BringUp(IntPtr hwnd, string? tabTitle)
+    {
         if (IsIconic(hwnd))
             ShowWindow(hwnd, SW_RESTORE);
         bool focused = SetForegroundWindow(hwnd);
@@ -39,32 +78,178 @@ public static class TerminalWindow
 
     /// <summary>
     /// True if the session's window is the one in front (the user is likely looking at it).
-    /// In Windows Terminal that's the window, whichever of its tabs is showing.
+    /// In Windows Terminal it must also show the session's tab, found by its title as Focus
+    /// does (UI Automation). In herdr it's herdr's window showing the session's tab: one window
+    /// holds all of herdr's sessions, so it asks herdr. Both make this slow at times: call it
+    /// off the UI thread.
     /// </summary>
     public static bool IsInFront(SessionState session)
     {
         IntPtr front = GetForegroundWindow();
         if (front == IntPtr.Zero)
             return false;
-        IntPtr hwnd = Find(session);
-        return hwnd != IntPtr.Zero && GetAncestor(front, GA_ROOTOWNER) == GetAncestor(hwnd, GA_ROOTOWNER);
+        IntPtr hwnd = Find(session, out string? tabTitle, out Herdr.Server? herdr, out bool unsure);
+        // Unsure which herdr window is the session's: asking herdr below tells, so look again then.
+        if (!unsure && !SameWindow(front, hwnd))
+            return false;
+        // herdr: whether it shows the session's tab. If herdr can't tell, count it as in front, as before.
+        if (herdr != null && session.AgentPid is int pid)
+        {
+            bool showing = Herdr.IsShowing(herdr, pid, ProcessList()) ?? true;
+            return showing && (!unsure || SameWindow(front, Find(session)));
+        }
+        // Windows Terminal: whether the session's tab is the one showing. If that can't be told
+        // (no single tab has its title), the window in front counts, as before.
+        if (tabTitle != null)
+            return TabShowing(hwnd, tabTitle) ?? true;
+        return true;
     }
 
+    /// <summary>
+    /// Whether the tab titled <paramref name="title"/> is the one <paramref name="window"/>
+    /// (Windows Terminal) shows: true with a single tab, null if no single tab has that title
+    /// or the window changed meanwhile. Matches titles as SelectTab does.
+    /// </summary>
+    private static bool? TabShowing(IntPtr window, string title)
+    {
+        try
+        {
+            AutomationElementCollection tabs = AutomationElement.FromHandle(window).FindAll(TreeScope.Descendants,
+                new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.TabItem));
+            if (tabs.Count < 2)
+                return true;   // one tab (or none listed): it's the one showing
+            AutomationElement? tab = OnlyMatch(tabs, name => name == title)
+                ?? OnlyMatch(tabs, name => WithoutStatusSign(name) == WithoutStatusSign(title));
+            if (tab != null && tab.TryGetCurrentPattern(SelectionItemPattern.Pattern, out object pattern))
+                return ((SelectionItemPattern)pattern).Current.IsSelected;
+            return null;
+        }
+        catch (Exception ex) when (ex is ElementNotAvailableException or InvalidOperationException or COMException)
+        {
+            return null;
+        }
+    }
+
+    private static bool SameWindow(IntPtr front, IntPtr hwnd) =>
+        hwnd != IntPtr.Zero && GetAncestor(front, GA_ROOTOWNER) == GetAncestor(hwnd, GA_ROOTOWNER);
+
     /// <summary>The session's window, or IntPtr.Zero if it can't be found.</summary>
-    public static IntPtr Find(SessionState session) => Find(session, out _);
+    public static IntPtr Find(SessionState session) => Find(session, out _, out _, out _);
 
     // tabTitle: the session's console title when the window is Windows Terminal's (its tab
-    // shows that title), else null.
-    private static IntPtr Find(SessionState session, out string? tabTitle)
+    // shows that title), else null. herdr: the herdr server the session runs under, else null.
+    // unsure: herdr windows of several sessions are open and which one is the session's isn't
+    // known yet (Herdr.WindowProcesses).
+    private static IntPtr Find(SessionState session, out string? tabTitle, out Herdr.Server? herdr, out bool unsure)
     {
         tabTitle = null;
+        herdr = null;
+        unsure = false;
         if (session.AgentPid is not int pid || session.IsDead())
             return IntPtr.Zero;
+
+        // In herdr the agent's console and parents belong to herdr's server, which has no
+        // window: look for herdr's own window instead (its screen in a terminal, or herdr-app).
+        Dictionary<int, (int Parent, string Name)> processes = ProcessList();
+        herdr = Herdr.ServerOf(pid, processes);
+        if (herdr != null)
+            return HerdrWindow(processes, herdr, out tabTitle, out unsure);
 
         IntPtr fromConsole = FromConsole(pid, out tabTitle);
         if (fromConsole != IntPtr.Zero)
             return fromConsole;
-        return FromParents(pid, session.Project);
+        IntPtr fromParents = FromParents(pid, session.Project, processes);
+        if (fromParents != IntPtr.Zero)
+            return fromParents;
+        return OrcaWindow(pid, processes);
+    }
+
+    /// <summary>
+    /// Orca's window, for a session in one of Orca's terminals that FromParents can't place.
+    /// Orca runs its terminals under a background process (orca-terminal-host.exe) that keeps
+    /// running when Orca is closed. Once Orca has been reopened, the session's parents lead
+    /// only to the Orca that has gone, and the new Orca window isn't among them. Orca has
+    /// one window, so bring that up. IntPtr.Zero if the session isn't in Orca or Orca's window
+    /// isn't open.
+    /// </summary>
+    private static IntPtr OrcaWindow(int pid, Dictionary<int, (int Parent, string Name)> processes) =>
+        InOrca(pid, processes) ? OrcaApp(processes, out _) : IntPtr.Zero;
+
+    // True if the process runs in one of Orca's terminals (its parents include Orca's terminal host).
+    private static bool InOrca(int pid, Dictionary<int, (int Parent, string Name)> processes)
+    {
+        for (int depth = 0; depth < MaxDepth && processes.TryGetValue(pid, out var info); depth++)
+        {
+            if (info.Name.Equals("orca-terminal-host.exe", StringComparison.OrdinalIgnoreCase))
+                return true;
+            pid = info.Parent;
+        }
+        return false;
+    }
+
+    // Orca's window and its process id, or IntPtr.Zero if Orca isn't open. The background
+    // process has its own Orca.exe processes too, but those have no window.
+    private static IntPtr OrcaApp(Dictionary<int, (int Parent, string Name)> processes, out int appPid)
+    {
+        foreach (var (owner, list) in TopLevelWindows())
+        {
+            if (processes.TryGetValue(owner, out var info) &&
+                info.Name.Equals("Orca.exe", StringComparison.OrdinalIgnoreCase))
+            {
+                appPid = owner;
+                return list[0].Item1;   // the window handle (the list holds handle, title)
+            }
+        }
+        appPid = 0;
+        return IntPtr.Zero;
+    }
+
+    // Orca's command line tool, from the open Orca app's folder, if the process runs in one of
+    // Orca's terminals; else null. (Orca's terminal host runs from a copy elsewhere, without it.)
+    private static string? OrcaCli(int pid)
+    {
+        Dictionary<int, (int Parent, string Name)> processes = ProcessList();
+        if (!InOrca(pid, processes) || OrcaApp(processes, out int appPid) == IntPtr.Zero)
+            return null;
+        string? appExe = Herdr.ImagePath(appPid);
+        return appExe == null ? null : Orca.CliOf(appExe);
+    }
+
+    /// <summary>
+    /// herdr's window. herdr-app: the app's window. herdr in a terminal: the window of the first
+    /// herdr client whose console shows in one (Windows Terminal, the classic console) or,
+    /// failing that, whose parents have one (VS Code's terminal), clients of the session's own
+    /// herdr session first.
+    /// </summary>
+    private static IntPtr HerdrWindow(Dictionary<int, (int Parent, string Name)> processes, Herdr.Server server,
+        out string? tabTitle, out bool unsure)
+    {
+        tabTitle = null;
+        List<int> owners = Herdr.WindowProcesses(server, processes, out unsure);
+        if (server.Kind == Herdr.Kind.App)
+        {
+            Dictionary<int, List<(IntPtr Hwnd, string Title)>> windows = TopLevelWindows();
+            foreach (int app in owners)
+            {
+                if (windows.TryGetValue(app, out var list))
+                    return list[0].Hwnd;   // front to back
+            }
+            return IntPtr.Zero;
+        }
+
+        foreach (int client in owners)
+        {
+            IntPtr hwnd = FromConsole(client, out tabTitle);
+            if (hwnd != IntPtr.Zero)
+                return hwnd;
+        }
+        foreach (int client in owners)
+        {
+            IntPtr hwnd = FromParents(client, "", processes);
+            if (hwnd != IntPtr.Zero)
+                return hwnd;
+        }
+        return IntPtr.Zero;
     }
 
     /// <summary>
@@ -78,28 +263,7 @@ public static class TerminalWindow
     private static IntPtr FromConsole(int pid, out string? tabTitle)
     {
         tabTitle = null;
-        string title = "";
-        // A process can see only its own console's window, so borrow the session's console for
-        // a moment. The app has no console of its own, so FreeConsole loses nothing.
-        // Ctrl+C in that terminal must not reach us while attached: ignore it meanwhile.
-        IntPtr console = IntPtr.Zero;
-        SetConsoleCtrlHandler(IntPtr.Zero, true);
-        try
-        {
-            FreeConsole();
-            if (AttachConsole(pid))
-            {
-                console = GetConsoleWindow();
-                var sb = new StringBuilder(1024);
-                if (GetConsoleTitleW(sb, (uint)sb.Capacity) > 0)
-                    title = sb.ToString();
-                FreeConsole();
-            }
-        }
-        finally
-        {
-            SetConsoleCtrlHandler(IntPtr.Zero, false);
-        }
+        IntPtr console = ReadConsole(pid, out string title);
         if (console == IntPtr.Zero)
             return IntPtr.Zero;
 
@@ -112,6 +276,45 @@ public static class TerminalWindow
         if (title.Length > 0)
             tabTitle = title;
         return owner;
+    }
+
+    /// <summary>
+    /// The process's console window (IntPtr.Zero if it has none) and the console's title
+    /// ("" if none), which the agent or shell sets.
+    /// </summary>
+    private static readonly object ConsoleLock = new();
+
+    private static IntPtr ReadConsole(int pid, out string title)
+    {
+        title = "";
+        // A process can see only its own console's window, so borrow the session's console for
+        // a moment. The app has no console of its own, so FreeConsole loses nothing.
+        // Ctrl+C in that terminal must not reach us while attached: ignore it meanwhile.
+        IntPtr console = IntPtr.Zero;
+        // One at a time: the console is the whole process's, and clicks (UI thread), DoneSeen
+        // and notifications (thread pool) can all get here at once. Without the lock one
+        // thread's FreeConsole detaches another mid-read, which then finds no window.
+        lock (ConsoleLock)
+        {
+            SetConsoleCtrlHandler(IntPtr.Zero, true);
+            try
+            {
+                FreeConsole();
+                if (AttachConsole(pid))
+                {
+                    console = GetConsoleWindow();
+                    var sb = new StringBuilder(1024);
+                    if (GetConsoleTitleW(sb, (uint)sb.Capacity) > 0)
+                        title = sb.ToString();
+                    FreeConsole();
+                }
+            }
+            finally
+            {
+                SetConsoleCtrlHandler(IntPtr.Zero, false);
+            }
+        }
+        return console;
     }
 
     /// <summary>
@@ -166,7 +369,7 @@ public static class TerminalWindow
 
     // "✳ Fix the tests" -> "Fix the tests": drops a leading word made of signs only (no letter
     // or digit), as Claude Code's spinner. Other titles come back unchanged.
-    private static string WithoutStatusSign(string title)
+    internal static string WithoutStatusSign(string title)
     {
         int space = title.IndexOf(' ');
         return space > 0 && !title[..space].Any(char.IsLetterOrDigit) ? title[(space + 1)..] : title;
@@ -177,9 +380,8 @@ public static class TerminalWindow
     /// If it has several (VS Code: one per folder), prefers the one whose title names the
     /// project, else the one nearest the front.
     /// </summary>
-    private static IntPtr FromParents(int pid, string project)
+    private static IntPtr FromParents(int pid, string project, Dictionary<int, (int Parent, string Name)> processes)
     {
-        Dictionary<int, (int Parent, string Name)> processes = ProcessList();
         Dictionary<int, List<(IntPtr Hwnd, string Title)>> windows = TopLevelWindows();
 
         DateTime? childStarted = StartTime(pid);
@@ -265,7 +467,7 @@ public static class TerminalWindow
         return result;
     }
 
-    private static DateTime? StartTime(int pid)
+    internal static DateTime? StartTime(int pid)
     {
         IntPtr handle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid);
         if (handle == IntPtr.Zero)

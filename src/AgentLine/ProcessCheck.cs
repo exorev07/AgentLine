@@ -164,7 +164,7 @@ public static class ProcessCheck
 }
 #else
 /// <summary>
-/// Asks Windows whether a session's agent process (Claude Code, Codex) is still running. Only looks up the
+/// Asks Windows whether a session's agent process (Claude Code, Codex, Antigravity) is still running. Only looks up the
 /// process by id and reads its start time and exit status; nothing else about it.
 /// </summary>
 public static class ProcessCheck

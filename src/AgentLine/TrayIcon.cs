@@ -119,8 +119,9 @@ public sealed class TrayIcon : IDisposable
 
     /// <summary>
     /// Shows a Windows notification from AgentLine (on Windows 11 a "balloon" from a tray icon
-    /// becomes a normal notification: it pops up in the corner and stays in the notification
-    /// centre, and Do not disturb holds it back). A new one replaces one still showing.
+    /// becomes a normal notification: it pops up in the corner, and Do not disturb holds it
+    /// back). Windows doesn't keep it in the notification centre: once it fades it's gone
+    /// (seen on Windows 11, for every tray-icon app). A new one replaces one still showing.
     /// Returns false if the tray icon isn't there (e.g. right after an Explorer restart).
     /// onClick runs if the user clicks it (each notification brings its own, so clicking an
     /// older kind can't do what a newer one meant).

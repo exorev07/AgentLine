@@ -1,5 +1,6 @@
 <!-- AgentLine on Linux: the dark palette, the same keys and colours as the Windows app's
-     src/AgentLine/Themes/Dark.xaml (made from it; keep the two the same). Every colour the Linux
+     src/AgentLine/Themes/Dark.xaml (made from it; keep the two the same), except that Windows has
+     no working colours (it draws the logos in their own colours) and Linux no tile tints. Every colour the Linux
      app uses comes from here by key (Palette.cs reads it), for the hover panel, the settings,
      the tray icon and the panel widget alike. The see-through and neutral keys are unused on
      Linux, kept so the files match. -->
@@ -23,6 +24,7 @@
     <SolidColorBrush x:Key="AccentBrush" Color="#b3a4f2"/>         <!-- AgentLine's own accent, lavender: settings, menu title, (i) notes -->
     <SolidColorBrush x:Key="ClaudeCodeWorkingBrush" Color="#d97757"/>  <!-- logo while working: each agent in its own colour (Agents.cs) -->
     <SolidColorBrush x:Key="CodexWorkingBrush" Color="#7a9dff"/>   <!-- periwinkle, the middle of Codex's own icon gradient -->
+    <SolidColorBrush x:Key="AntigravityWorkingBrush" Color="#34c27a"/>   <!-- green, the one colour of Antigravity's logo clear of coral, amber and periwinkle -->
     <SolidColorBrush x:Key="NeedsYouBrush" Color="#e5a54b"/>       <!-- logo and action when it needs you -->
     <SolidColorBrush x:Key="AlertBrush" Color="#e04a61"/>          <!-- crimson: settings banner when the widget is hidden -->
     <SolidColorBrush x:Key="IdleBrush" Color="#6b6a66"/>           <!-- logo when idle, the "|" -->

@@ -1,11 +1,10 @@
-<h1 align="center">
+<!-- The banner is two PNGs (dark and light), drawn at 2x so it stays sharp on high-DPI screens. -->
+<p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/images/logo-dark.svg">
-    <img src="docs/images/logo-light.svg" width="96" height="96" alt="AgentLine logo">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/banner-dark.png">
+    <img src="docs/images/banner-light.png" width="100%" alt="AgentLine: Your coding agents' status, live on your taskbar. Beside the name, three widgets: Claude Code editing a file, Codex waiting for permission, and a finished Antigravity session">
   </picture>
-  <br>
-  AgentLine
-</h1>
+</p>
 
 <p align="center">
   <a href="https://github.com/exorev07/AgentLine/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/exorev07/AgentLine?color=b3a4f2&labelColor=262624"></a>
@@ -14,10 +13,6 @@
   <a href="#linux-experimental"><img alt="Linux: experimental" src="https://img.shields.io/badge/Linux-experimental-8f8d87?labelColor=262624"></a>
   <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-8f8d87?labelColor=262624"></a>
 </p>
-
-<h3 align="center">
-  Your coding agents' status, live on your taskbar.
-</h3>
 
 <p align="center">
   <a href="https://github.com/exorev07/AgentLine/releases/latest"><b>Download for Windows</b></a>
@@ -29,13 +24,38 @@
   <a href="https://github.com/exorev07/AgentLine/discussions">Ask a question</a>
 </p>
 
-AgentLine is a small taskbar widget for [Claude Code](https://code.claude.com/docs/en/overview)
-and [Codex](https://github.com/openai/codex). It shows whether each session is working, waiting
-for you or done, so you can get on with something else and come back when you're needed.
+Set your coding agents loose, then go do something else. AgentLine sits on your taskbar and tells
+you at a glance which of your [Claude Code](https://code.claude.com/docs/en/overview),
+[Codex](https://github.com/openai/codex) and [Antigravity](https://antigravity.google) sessions are
+busy, which are done and which are stuck waiting on you. No more flipping between windows to check
+whether it's finished yet.
 
-![A Codex session in Windows Terminal and Claude Code in VS Code work at the same time. The AgentLine widget on the taskbar shows the session that needs attention: amber while Claude Code waits for permission, then the Codex session once Claude Code is done. Hovering opens the panel with every session; clicking a row brings that session's window to the front, switching between Codex and VS Code. Working stretches are sped up](https://github.com/user-attachments/assets/a9a9daa2-f12e-4bd0-88a2-e7689edd0564)
+And it costs you nothing: no account, no extra tokens, no peeking. AgentLine listens to the hooks the
+agents run on your own computer, so it never adds a word to your conversations or calls a model, and
+it never reads your prompts, the agent's replies or your logins. Nothing about your sessions leaves
+your machine.
 
-## What you see
+![Claude Code and Codex in Windows Terminal and Antigravity in VS Code work at the same time. The AgentLine widget on the taskbar flashes amber while Claude Code waits for permission; hovering opens the panel with every session, and clicking Claude Code's row brings its terminal to the front to approve. When all three are done, each logo's tile turns green; clicking a row brings that session's window to the front and its green clears. Working stretches are sped up](https://github.com/user-attachments/assets/2102fe4f-6926-4e7c-a1b6-a9caf28f830b)
+
+## Features
+
+- **See what each agent is doing:** the current action, the project, the model and how long it's
+  been going, with the session's state on the agent's logo tile.
+- **The session that needs you comes first:** the widget shows the one that most needs you. Hover
+  it to see every session, and rest on one for its folder and what the turn has done so far.
+- **Back to the right tab in one click:** click a session to bring its terminal or VS Code window
+  to the front, on the session's own tab in Windows Terminal or herdr, or its terminal in Orca.
+- **Done stays green until you've seen it:** a finished turn says what it did, such as
+  `Done · Edited invoice.py +2`, and its tile stays green until you've looked at its window.
+- **Notifications when it matters:** when a session needs you and, if you like, when one finishes.
+  None for a session whose window you're already looking at.
+- **At home on the taskbar:** it follows light and dark mode, can be see-through like Windows' own
+  taskbar buttons, shrinks to just a logo on a crowded taskbar, and can sit on every screen's
+  taskbar.
+- **Private, and free to run:** no account, no usage data and no extra tokens. It never reads your
+  conversations or login tokens. [More on privacy](#privacy)
+
+### The state, at a glance
 
 <!-- align="center" on a div is the only way to centre a table on GitHub. The pictures are
      taken at 125% and shown at their 100% size, so they stay sharp on high-DPI screens. -->
@@ -43,26 +63,32 @@ for you or done, so you can get on with something else and come back when you're
 
 | Working | Needs you | Done |
 |:---:|:---:|:---:|
-| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/state-working-dark.png"><img src="docs/images/state-working-light.png" width="230" alt="The widget while an agent is working"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/state-needs-dark.png"><img src="docs/images/state-needs-light.png" width="230" alt="The widget while an agent needs you"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/state-done-dark.png"><img src="docs/images/state-done-light.png" width="230" alt="The widget once an agent is done"></picture> |
-| In the agent's own colour | Amber, pulsing | Grey |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/state-working-dark.png"><img src="docs/images/state-working-light.png" width="240" alt="The widget while an agent is working"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/state-needs-dark.png"><img src="docs/images/state-needs-light.png" width="240" alt="The widget while an agent needs you"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/state-done-dark.png"><img src="docs/images/state-done-light.png" width="240" alt="The widget once an agent is done"></picture> |
+| Plain tile | Tile flashes amber | Tile turns green until you look |
 
 </div>
 
-- **The current action:** what the agent is doing, in which project, with which model, and for
-  how long.
-- **Every session in one place:** the widget shows the session that most needs you. Hover it to
-  see the rest.
-- **One click to get back:** click a session to bring its terminal or VS Code window to the front.
-- **Notifications:** hear about it when a session needs you and, if you like, when one finishes.
-- **At home on the taskbar:** it follows your light or dark theme, and can shrink to just a logo.
-- **Private:** no account and no usage data. It never reads your conversations or login tokens.
-  [More on privacy](#privacy)
+A working or waiting session that hasn't changed for 10 minutes goes quiet: its logo turns grey.
+
+### Every session, one hover away
 
 <p align="center">
-  <img src="docs/images/flyout-dark.png" width="379" alt="The widget and its hover panel: a Claude Code session that needs permission, in full, then a Codex session editing a file and a finished Claude Code session">
+  <img src="docs/images/flyout-dark.png" width="379" alt="The widget and its hover panel: a Claude Code session that needs permission, in full, then a Codex session editing a file and a finished Antigravity session">
   <br>
-  <sub>Hovering the widget lists every session.</sub>
+  <sub>The session that needs you in full, with its folder and what the turn has done; the rest below.</sub>
 </p>
+
+<details>
+<summary>The settings window</summary>
+<br>
+<p align="center">
+  <img src="docs/images/settings-dark.png" width="600" alt="The settings window: show the widget, start at login, theme, which taskbar the widget is on, its size and its background">
+</p>
+
+Open it from the right-click menu or the tray icon. The [user guide](docs/guide.md#settings) lists
+every setting.
+
+</details>
 
 ## Install
 
@@ -72,7 +98,8 @@ AgentLine works with these agents:
 |---|---|
 | **Claude Code**, in a terminal or the VS Code extension | Supported |
 | **Codex CLI**, in a terminal | Supported |
-| Gemini CLI, Antigravity and others | Planned. [Request an agent](https://github.com/exorev07/AgentLine/issues/new?template=agent_request.yml) |
+| **Antigravity CLI** (`agy`), in a terminal | Supported on Windows; untested on Linux. The Antigravity app and IDE are untested |
+| Gemini CLI and others | Planned. [Request an agent](https://github.com/exorev07/AgentLine/issues/new?template=agent_request.yml) |
 
 ### Windows 11
 
@@ -86,10 +113,10 @@ AgentLine works with these agents:
    Or download `AgentLine-Setup-<version>.exe` from the
    [latest release](https://github.com/exorev07/AgentLine/releases/latest) and run it. Either way
    it needs no admin rights, and nothing else has to be installed.
-2. Restart any Claude Code or Codex sessions that were already open.
+2. Restart any Claude Code, Codex or Antigravity sessions that were already open.
 3. Codex asks once to review the new hooks: choose **Trust all**.
 
-The widget appears next to the tray as soon as a session is open.
+The widget appears next to the tray as soon as a session is open (a Codex or Antigravity session: with its first prompt).
 
 > [!NOTE]
 > The installer isn't code-signed yet, so Windows may warn about it, mostly when you download it
@@ -132,6 +159,8 @@ Tried it on another distribution or desktop?
 
 ## Privacy
 
+- **No extra tokens.** The hooks run on your computer, outside the model. AgentLine adds nothing to
+  the agent's context and never calls a model, so your usage and limits stay exactly as they were.
 - **Your sessions stay on your computer.** AgentLine reads only small status files that its own
   hook writes, and a session's file is deleted when the session ends.
 - **No conversations or credentials.** The hook records the event, the tool and its target (a file
@@ -139,8 +168,8 @@ Tried it on another distribution or desktop?
   replies, login tokens or cookies.
 - **One network call, on Windows only.** Once a day it asks GitHub for the latest version number.
   You can turn that off. The Linux app makes no network calls.
-- **Careful with your settings.** It adds only its own hooks to `~/.claude/settings.json` and
-  `~/.codex/hooks.json`, and backs each file up first.
+- **Careful with your settings.** It adds only its own hooks to `~/.claude/settings.json`,
+  `~/.codex/hooks.json` and `~/.gemini/config/hooks.json`, and backs each file up first.
 
 [Privacy in detail](docs/guide.md#privacy-in-detail)
 
@@ -148,20 +177,21 @@ Tried it on another distribution or desktop?
 
 ```text
 Claude Code ─┐
-             ├─ hooks ─▶ one small status file per session ─▶ AgentLine widget
-Codex ───────┘
+Codex ───────┼─ hooks ─▶ one small status file per session ─▶ AgentLine widget
+Antigravity ─┘
 ```
 
-Claude Code and Codex can run a program when something happens in a session: a *hook*. AgentLine's
+Claude Code, Codex and Antigravity can run a program when something happens in a session: a *hook*. AgentLine's
 hook writes the session's state to a file, and the app watches those files and updates the widget.
 [Read more](docs/guide.md#how-it-works)
 
 ## Good to know
 
-- Claude Code doesn't report when you press Esc or deny a permission prompt, so the widget keeps
-  the last state until something else happens, and turns grey after 10 minutes without an update.
+- Antigravity doesn't report when you press Esc or deny a permission prompt (nor does Claude Code
+  before 2.1.335), so the widget keeps the last state until something else happens, and turns grey
+  after 10 minutes without an update.
 - On a crowded taskbar the widget shrinks to its logo, then hides until there's room.
-- AgentLine shows no token use or cost, as hooks don't report them.
+- AgentLine doesn't show your token use or cost, as hooks don't report them. (It uses none itself.)
 
 See all [known limitations](docs/guide.md#known-limitations) and
 [troubleshooting](docs/guide.md#troubleshooting).
@@ -205,7 +235,7 @@ line: Free code signing provided by [SignPath.io](https://about.signpath.io), ce
 ## Licence and credits
 
 AgentLine is released under the [MIT License](LICENSE). It's an independent project, not made or
-endorsed by Anthropic or OpenAI.
+endorsed by Anthropic, OpenAI or Google.
 
 <details>
 <summary>Open-source components and trademarks</summary>
@@ -227,13 +257,17 @@ On Windows, the licence texts of AgentLine, WPF-UI, JetBrains Mono and .NET ship
 
 ### Trademarks
 
-The Claude logo in the widget (`src/AgentLine/Assets/ClaudeLogo.xaml`) is a trademark of
-Anthropic, and the OpenAI logo shown for Codex sessions (`src/AgentLine/Assets/OpenAILogo.xaml`)
-is a trademark of OpenAI; neither is covered by this project's licence. The widget draws
-each as a single-colour shape in the session's state colour, only to show which tool a
-session runs in. The working colours (coral for Claude Code, periwinkle for Codex, taken
-from the Codex app icon) are AgentLine's choice, not official brand colours. The logos' shape data
-comes from [Simple Icons](https://simpleicons.org) (CC0) and
+The Claude Code logo (its mascot) and the Claude logo shown for Claude Code sessions
+(`src/AgentLine/Assets/ClaudeCodeLogo.xaml`, `ClaudeLogo.xaml`) are trademarks of Anthropic,
+the Codex and OpenAI logos shown for Codex sessions (`CodexLogo.xaml`, `OpenAILogo.xaml`) are
+trademarks of OpenAI, and the Google Antigravity logo shown for Antigravity sessions
+(`AntigravityLogo.xaml`, `AntigravityColourLogo.xaml`, `AntigravityLogo.png`) is a trademark of
+Google LLC; none is covered by this project's licence. They are shown only to say which tool a
+session runs in. On Windows the widget draws each logo in its own colours, with the session's
+state on the tile behind it; on Linux it draws a single-colour shape in the state colour. The
+Linux working colours (coral for Claude Code, periwinkle for Codex, taken from the Codex app
+icon, and green for Antigravity, taken from its logo) are AgentLine's choice, not official brand
+colours. The logos' shape data comes from [Simple Icons](https://simpleicons.org) (CC0) and
 [LobeHub Icons](https://github.com/lobehub/lobe-icons) (MIT). AgentLine's own logo (the app and
 tray icons) is the project's own design.
 

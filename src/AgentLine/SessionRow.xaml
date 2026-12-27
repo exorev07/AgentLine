@@ -1,9 +1,10 @@
-<!-- One session drawn as the Claude logo plus two lines of text. Used by the box on the taskbar
+<!-- One session drawn as its agent's logo plus two lines of text. Used by the box on the taskbar
      and by each row of the hover flyout, so both look the same. The box can also switch it to
      one line (small taskbar) or the logo alone (no room); see SessionRow.SetLayout. -->
 <UserControl x:Class="AgentLine.SessionRow"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:AgentLine">
     <Grid x:Name="Root" VerticalAlignment="Center">
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="Auto"/>   <!-- state icon -->
@@ -15,11 +16,11 @@
             <RowDefinition Height="Auto"/>     <!-- line 2: project | model, time -->
         </Grid.RowDefinitions>
 
-        <!-- The session's agent logo (Claude's here; set per session in code, see Agents.LogoKey),
-             tinted with the state colour.
-             Centred against both text lines. The box moves it into its tile (MoveLogoInto). -->
-        <Path x:Name="StateIcon" Grid.RowSpan="2" Data="{StaticResource ClaudeLogo}" Width="14" Height="14"
-              Stretch="Uniform" Fill="{DynamicResource IdleBrush}" VerticalAlignment="Center" Margin="0,0,9,0"/>
+        <!-- The session's agent logo in its own colours, with the state on a tile behind it
+             (AgentLogo.cs). Centred against both text lines. The box moves it into its tile
+             (MoveLogoInto). -->
+        <local:AgentLogo x:Name="StateIcon" Grid.RowSpan="2" Width="14" Height="14"
+                         VerticalAlignment="Center" Margin="0,0,9,0"/>
 
         <!-- Spans the time column too: on two lines the time sits on line 2. -->
         <TextBlock x:Name="ActionText" Grid.Column="1" Grid.ColumnSpan="2" Foreground="{DynamicResource PrimaryTextBrush}"

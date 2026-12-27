@@ -26,29 +26,37 @@ public sealed class DesktopNotifications : IDisposable
         if (DBusAddress.Session is not string address)
             return null;
         var connection = new DBusConnection(address);
-        await connection.ConnectAsync();
-        // Clicks: ActionInvoked(id, action). Closed ones are forgotten.
-        await connection.WatchSignalAsync(Service, ObjectPath, Service, "ActionInvoked",
-            (Message m, object? _) => { Reader r = m.GetBodyReader(); return (r.ReadUInt32(), r.ReadString()); },
-            (Notification<(uint Id, string Action)> n) =>
-            {
-                if (!n.HasValue)
-                    return;
-                Action? click = null;
-                lock (_lock)
+        try
+        {
+            await connection.ConnectAsync();
+            // Clicks: ActionInvoked(id, action). Closed ones are forgotten.
+            await connection.WatchSignalAsync(Service, ObjectPath, Service, "ActionInvoked",
+                (Message m, object? _) => { Reader r = m.GetBodyReader(); return (r.ReadUInt32(), r.ReadString()); },
+                (Notification<(uint Id, string Action)> n) =>
                 {
-                    if (_clicks.Remove(n.Value.Id, out Action? a))
-                        click = a;
-                }
-                click?.Invoke();
-            }, ObserverFlags.None, emitOnCapturedContext: false);
-        await connection.WatchSignalAsync(Service, ObjectPath, Service, "NotificationClosed",
-            (Message m, object? _) => m.GetBodyReader().ReadUInt32(),
-            (Notification<uint> n) =>
-            {
-                if (n.HasValue)
-                    lock (_lock) _clicks.Remove(n.Value);
-            }, ObserverFlags.None, emitOnCapturedContext: false);
+                    if (!n.HasValue)
+                        return;
+                    Action? click = null;
+                    lock (_lock)
+                    {
+                        if (_clicks.Remove(n.Value.Id, out Action? a))
+                            click = a;
+                    }
+                    click?.Invoke();
+                }, ObserverFlags.None, emitOnCapturedContext: false);
+            await connection.WatchSignalAsync(Service, ObjectPath, Service, "NotificationClosed",
+                (Message m, object? _) => m.GetBodyReader().ReadUInt32(),
+                (Notification<uint> n) =>
+                {
+                    if (n.HasValue)
+                        lock (_lock) _clicks.Remove(n.Value);
+                }, ObserverFlags.None, emitOnCapturedContext: false);
+        }
+        catch
+        {
+            connection.Dispose();   // half set up: don't keep its socket open
+            throw;
+        }
         _connection = connection;
         return connection;
     }
@@ -94,6 +102,13 @@ public sealed class DesktopNotifications : IDisposable
                                        or System.Net.Sockets.SocketException or InvalidOperationException)
         {
             ErrorLog.Write("Showing a notification", ex);
+            // The bus connection itself broke (not just an error answer): drop it, so the next
+            // notification connects again rather than failing until AgentLine restarts.
+            if (ex is not DBusErrorReplyException)
+            {
+                _connection?.Dispose();
+                _connection = null;
+            }
             return false;
         }
     }

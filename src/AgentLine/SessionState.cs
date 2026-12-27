@@ -11,8 +11,8 @@ public enum DisplayState
     NeedsYou,
     Idle,
     /// <summary>
-    /// Says working or needs-you, but nothing has changed for a long time. No hook fires on a
-    /// denied prompt, Esc or a crash, so the file may simply be out of date (hooks/README.md).
+    /// Says working or needs-you, but nothing has changed for a long time. Not every agent (or
+    /// version) fires a hook on a denied prompt or Esc, and none on a crash, so the file may simply be out of date (hooks/README.md).
     /// </summary>
     Quiet,
 }
@@ -26,9 +26,21 @@ public sealed class SessionState
     /// <summary>A file with no update for this long is ignored (e.g. left behind by a crash).</summary>
     public static readonly TimeSpan HideAfter = TimeSpan.FromHours(24);
 
+    /// <summary>
+    /// How far ahead of the clock an update time may be before it counts as wrong (the hook and
+    /// the app share one clock, so only a clock put back, or a damaged file, gets past this).
+    /// </summary>
+    private static readonly TimeSpan FutureSlack = TimeSpan.FromMinutes(2);
+
+    /// <summary>
+    /// A file with no agent process recorded and no update for this long is deleted (see
+    /// IsAbandoned): kept that long so a crash's file can still be looked at.
+    /// </summary>
+    private static readonly TimeSpan ForgetAfter = TimeSpan.FromDays(7);
+
     [JsonPropertyName("session_id")] public string SessionId { get; set; } = "";
     /// <summary>
-    /// Which coding agent the session belongs to: "claude-code" or "codex". Files from before
+    /// Which coding agent the session belongs to: "claude-code", "codex" or "antigravity". Files from before
     /// AgentLine 1.2.0 have no such field; they are all Claude Code's.
     /// </summary>
     [JsonPropertyName("agent")] public string Agent { get; set; } = Agents.ClaudeCode;
@@ -77,10 +89,18 @@ public sealed class SessionState
     [JsonIgnore] public string AgentName => Agents.DisplayName(Agent);
 
     /// <summary>
-    /// True when the session's agent process is gone, e.g. its terminal was closed with X or
-    /// it crashed, so SessionEnd never ran. Without a recorded process we can't tell, and only
-    /// the 24 h HideAfter limit applies.
+    /// True for a file left behind with no agent process to check (an older hook, or one that
+    /// couldn't find the agent) and no update for a week: nothing will update it again, and it
+    /// would otherwise be read at every reload for good. One with a process is IsDead's to judge.
     /// </summary>
+    public bool IsAbandoned(DateTimeOffset now) => AgentPid == null && SinceUpdate(now) > ForgetAfter;
+
+    /// <summary>
+    /// True when the session's agent process is gone, e.g. its terminal was closed with X or
+    /// it crashed, so SessionEnd never ran. Without a recorded process we can't tell: the
+    /// 24 h HideAfter limit hides it, and IsAbandoned deletes it after a week.
+    /// </summary>
+
 #if AGENTLINE_LINUX
     public bool IsDead() =>
         AgentPid is int pid
@@ -128,7 +148,7 @@ public sealed class SessionState
     public bool IsReady => State == "idle" && Action == "Ready";
 
     /// <summary>
-    /// The action as shown. A finished turn ("Done", or Codex's "Stopped") also says what it
+    /// The action as shown. A finished turn ("Done", or "Stopped" when the user ended it) also says what it
     /// did, from what the hook already records for the turn: "Done · Edited invoice.py +2"
     /// with up to <paramref name="names"/> file names, else "Done · 14 Tool calls". Nothing
     /// else is read for it (no transcripts). Other actions are shown as they are.
@@ -159,8 +179,11 @@ public sealed class SessionState
         if (!active)
             return DisplayState.Idle;
         // Working or needs-you with no update for this long (a setting, 10 min unless
-        // changed) is shown as quiet.
-        if (SinceUpdate(now) > Settings.Current.QuietAfter)
+        // changed) is shown as quiet. So is one updated "in the future" (the clock was put
+        // back since, or a damaged file): how long it has been can't be told, and it would
+        // otherwise stay on top for good. Its next update brings it back.
+        TimeSpan since = SinceUpdate(now);
+        if (since > Settings.Current.QuietAfter || since < -FutureSlack)
             return DisplayState.Quiet;
         return State == "working" ? DisplayState.Working : DisplayState.NeedsYou;
     }
@@ -180,10 +203,6 @@ public sealed class SessionState
             .ThenBy(x => x.Session.SessionId, StringComparer.Ordinal)   // fixed order on a tie
             .Select(x => x.Session)
             .ToList();
-
-    /// <summary>The session the box should show, or null if there are none. See Ordered.</summary>
-    public static SessionState? PickCurrent(IEnumerable<SessionState> sessions, DateTimeOffset now) =>
-        Ordered(sessions, now).FirstOrDefault();
 
     private int Rank(DateTimeOffset now) => GetDisplayState(now) switch
     {

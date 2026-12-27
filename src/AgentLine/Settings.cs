@@ -16,7 +16,7 @@ public enum ThemeChoice
 public enum WidgetSize
 {
     Full,       // the logo and two lines of text (narrower, or the logo alone, when the taskbar is crowded)
-    LogoOnly,   // always just the logo in the state colour, even with room to spare
+    LogoOnly,   // always just the logo, on a tile that shows the state, even with room to spare
 }
 
 /// <summary>The widget's fill on the taskbar.</summary>
