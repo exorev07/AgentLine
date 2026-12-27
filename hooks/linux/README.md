@@ -20,8 +20,11 @@ dotnet publish hooks/linux/agentline-hook.csproj -c Release -r linux-x64 -o hook
 hooks/linux/test-hook.sh    # builds, then runs the tests (needs python3)
 ```
 
+`test-hook.sh` alone is enough to build and test; the `dotnet publish` line only builds.
+
 Without clang, add `-p:CppCompilerAndLinker=gcc` (`test-hook.sh` does this by itself). The result
-links only against glibc (`libc`, `libm`); built on Ubuntu 24.04 it needs glibc 2.34 or later.
+links only against glibc (`libc`, `libm`). CI builds it on Ubuntu 22.04, for an older glibc that runs on
+more systems, and prints the oldest glibc it needs; a local build on a newer system may need a newer one.
 
 ## What differs from Windows
 
@@ -60,4 +63,5 @@ links only against glibc (`libc`, `libm`); built on Ubuntu 24.04 it needs glibc 
 Linux support is experimental: so far it's been tried on Linux Mint 22.3 (XFCE on X11). Setting
 up the hook entries, and reading the state files for status bars: `agentline`, in
 [src/AgentLine.Linux](../../src/AgentLine.Linux/README.md). `install.sh` at the repo root installs
-both, and the app shows the sessions in the panel, the tray and a hover panel.
+both, and the app shows the sessions in the widget in the XFCE panel, a session list that opens on a
+click and, if turned on, a tray icon.

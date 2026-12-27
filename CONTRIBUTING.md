@@ -126,9 +126,14 @@ imports it) and Gemini CLI through `.gemini/settings.json`. Change the guidance 
 
 ### Rules
 
-- **Private by design.** No network calls (the one exception is the daily update check in
+- **Safe by design.** No network calls (the one exception is the daily update check in
   `UpdateCheck.cs`, which the user can turn off), and never read an agent's credentials,
   cookies or transcripts.
+- **Never change an agent's hook command.** Not the command, matcher or timeout of the entries
+  `HookSetup.cs` writes: Codex asks users to trust the hooks again whenever they change, and
+  existing installs keep the old entry until they reinstall.
+- **Test with real sessions.** For changes to the hook or to finding a session's window, try a
+  real session of each agent touched: fake state files have no processes behind them.
 - **Keep the app agent-neutral.** Anything specific to one tool belongs in its hook or adapter,
   which writes the shared state files. The app only reads those.
 - **The hook stays fast and plain.** `hooks/AgentLineHook.cs` runs before every tool call and is
@@ -151,8 +156,9 @@ imports it) and Gemini CLI through `.gemini/settings.json`. Change the guidance 
   its own colours, a faint amber or green tint on the logo's tile for "needs you" and "done",
   and crimson for the settings' "widget hidden" alert. The greys are warm, and neutral while the
   widget is see-through. No gradients, glow, emoji or icon packs (Segoe Fluent Icons, Windows' own
-  icon font, is fine); the agents' own logos keep their colours, gradients included. Colours live only in `src/AgentLine/Themes/Dark.xaml` and
-  `Light.xaml` and are used by key, never as hex in code.
+  icon font, is fine); the agents' own logos keep their colours, gradients included. Colours live
+  only in `src/AgentLine/Themes/Dark.xaml` and `Light.xaml` and are used by key, never as hex in
+  code.
 - In anything users read (UI text, installer, READMEs, logs) it's "the widget".
 
 By contributing, you agree that your contribution is licensed under the project's

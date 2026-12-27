@@ -1,6 +1,6 @@
 # AgentLine on Linux
 
-AgentLine for the XFCE panel: the same widget, session list and notifications as on Windows.
+AgentLine for the XFCE panel: much the same widget, session list and notifications as on Windows.
 
 > [!IMPORTANT]
 > **Linux support is experimental.** So far it has been tried on one setup: Linux Mint 22.3, XFCE 4.18
@@ -16,6 +16,7 @@ AgentLine for the XFCE panel: the same widget, session list and notifications as
 - [Using it](#using-it)
 - [Waybar, Polybar and other bars](#waybar-polybar-and-other-bars)
 - [Settings](#settings)
+- [Commands](#commands)
 - [Update or uninstall](#update-or-uninstall)
 - [Troubleshooting](#troubleshooting)
 - [What's missing compared to Windows](#whats-missing-compared-to-windows)
@@ -29,9 +30,16 @@ AgentLine for the XFCE panel: the same widget, session list and notifications as
 | Session list, settings, notifications | Yes | Should work | Should work |
 | Click a session to open its window | Yes | Should work | No |
 
-"Should work" means it isn't tied to XFCE, but nobody has reported trying it yet.
+"Should work" means it isn't tied to XFCE, but nobody has reported trying it yet. On GNOME or KDE you
+get the session list and notifications, but no panel widget unless you use a bar.
+
+Not sure whether you're on X11 or Wayland? Run `echo $XDG_SESSION_TYPE`.
 
 ## Install
+
+AgentLine works through *hooks*: small commands that Claude Code, Codex and Antigravity run at each step
+of a session (a prompt sent, a tool run, the turn ending). The install adds AgentLine's own hook, which
+tells the widget what each session is doing. Your other hooks and settings stay as they are.
 
 **1. Install what it needs.** On Linux Mint 22 or Ubuntu 24.04:
 
@@ -46,18 +54,19 @@ On other distributions, install the same things under their own names:
 |---|---|
 | [.NET 10 SDK](https://learn.microsoft.com/dotnet/core/install/linux) | Builds and runs the app. Keep it installed |
 | clang or gcc, with the zlib headers | Builds the hook |
-| Generic Monitor plugin (`xfce4-genmon-plugin`) | Shows the widget in the XFCE panel. Not needed on other desktops |
+| Generic Monitor plugin (`xfce4-genmon-plugin`) | An XFCE panel item that shows a command's output: it shows the widget. Step 3 sets it up for you. Not needed on other desktops |
 
 **2. Build and install AgentLine.**
 
 ```sh
 git clone https://github.com/exorev07/AgentLine.git
 cd AgentLine
-mkdir -p ~/.local/bin
+mkdir -p ~/.local/bin   # where the agentline command goes
 ./install.sh
 ```
 
-The script lists everything it will change and asks before it starts. It needs no `sudo`.
+The script lists everything it will change and asks before it starts. It needs no `sudo`. When it's
+done, it starts AgentLine.
 
 **3. Put the widget in the panel** (XFCE only).
 
@@ -65,10 +74,14 @@ The script lists everything it will change and asks before it starts. It needs n
 ~/.local/bin/agentline panel-widget add
 ```
 
+The panel restarts once to load the widget.
+
 **4. Restart any open Claude Code, Codex or Antigravity sessions.** Codex asks once to review the new hooks: choose
 **Trust all**.
 
-The widget appears in the panel, just left of the tray, while a session is open.
+**5. Check that it works.** Start a session and send a prompt: the widget appears in the panel, just left
+of the tray (the panel's notification area), within a second. Until a session is open, the widget is
+empty. You can also run `~/.local/bin/agentline status` in a terminal: it prints the session.
 
 <details>
 <summary>What <code>install.sh</code> changes</summary>
@@ -121,7 +134,8 @@ turned it off. Use `./install.sh -y` to skip the question.
 
 Keep `"escape": true`: without it, an `&` or `<` in a command or file name breaks the text. To style it,
 use the classes `working`, `needs_you`, `idle`, `quiet` and `none`. If your bar can't find `agentline`,
-give it the full path, `/home/<you>/.local/bin/agentline`.
+give it the full path, `$HOME/.local/bin/agentline` (with your home folder written out, if your bar
+doesn't expand `$HOME`).
 
 To open the session list from a click or a keyboard shortcut, run `agentline flyout`.
 
@@ -131,6 +145,10 @@ Open them from the applications menu (**AgentLine**), the right-click menu, or w
 You can change the theme, the widget's size and what it shows, when a session goes quiet, notifications,
 start at login and the tray icon (off by default). The About section shows whether the hooks are working,
 and can add or remove them. Changes are saved at once, in `~/.local/share/AgentLine/settings.json`.
+
+## Commands
+
+Options start with `--`; subcommands (`flyout`, `status`, `panel-widget`) don't.
 
 | Command | What it does |
 |---|---|
@@ -152,7 +170,8 @@ git pull && ./install.sh     # update
 ./install.sh --uninstall     # remove everything, including the panel widget
 ```
 
-Uninstalling keeps your own hooks, and the backups of your agents' settings next to the originals. To hear
+Uninstalling also deletes AgentLine's own settings. It keeps your own hooks, and the backups of your
+agents' settings next to the originals (timestamped copies named `*.agentline-backup-*`). To hear
 about new versions, choose **Watch > Custom > Releases** on the
 [repository page](https://github.com/exorev07/AgentLine).
 
@@ -162,14 +181,21 @@ about new versions, choose **Watch > Custom > Releases** on the
   and back in so your shell finds it. If the file isn't there, the folder didn't exist when you installed:
   run `mkdir -p ~/.local/bin`, then `./install.sh` again.
 - **The widget doesn't appear.** It shows only while AgentLine is running and a session is open. Start
-  AgentLine with `agentline`, restart sessions that were open before you installed, and check that
-  `agentline panel-widget add` worked.
-- **Codex sessions don't appear.** Run `/hooks` in Codex and trust AgentLine's. If you installed Codex
+  AgentLine with `agentline`, restart sessions that were open before you installed, check that
+  **Show the widget** is ticked (right-click the session list), and that `agentline panel-widget add` worked.
+  Settings > About shows whether the hooks are working, and `agentline status` prints what AgentLine sees.
+- **`panel-widget add` fails.** "Generic Monitor plugin isn't installed": install `xfce4-genmon-plugin`.
+  "This isn't an XFCE desktop": there's no panel widget outside XFCE, but you can use a
+  [bar](#waybar-polybar-and-other-bars).
+- **No notifications.** They need a notification service, such as `xfce4-notifyd` on XFCE. Notifications
+  for finished turns are off until you turn them on in the settings.
+- **Codex sessions don't appear.** Run `/hooks` in Codex and trust AgentLine's hooks. If you installed Codex
   after AgentLine, run `agentline --install-hooks`.
 - **Antigravity sessions don't appear.** Restart `agy`: it reads its hooks when it starts. If you installed
   Antigravity after AgentLine, run `agentline --install-hooks`. A new session shows up with its first prompt.
 - **The app stopped starting after a .NET change.** It runs on the .NET 10 SDK it was built with. If you
-  moved or removed that, install the SDK again and rerun `./install.sh`.
+  moved or removed that (the widget goes blank and `agentline` prints a .NET error), install the SDK again
+  and rerun `./install.sh`.
 
 Still stuck? [Report a bug](https://github.com/exorev07/AgentLine/issues/new?template=bug_report.yml) with
 your distribution, desktop, and whether it's X11 or Wayland. The log is

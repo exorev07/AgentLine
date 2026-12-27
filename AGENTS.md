@@ -168,10 +168,11 @@ values only in the repo), then:
 
 ## Hard rules
 
-- **Safe by design:** never read an agent's credentials/OAuth tokens, cookies or transcripts
-  (Claude's or Codex's), and make no network calls except the update check (`UpdateCheck.cs`:
+- **Safe by design:** never read any agent's credentials/OAuth tokens, cookies or transcripts
+  (Antigravity's payload names its transcript: don't open it), and make no network calls except the update check (`UpdateCheck.cs`:
   GitHub's latest-release API, once a day, can be turned off; it sends nothing about the user).
-- Don't edit a user's real `~/.claude/settings.json` or `~/.codex/hooks.json` without asking. Hook setup lives in
+- Don't edit a user's real agent settings (`~/.claude/settings.json`, `~/.codex/hooks.json`,
+  `~/.gemini/config/hooks.json`) without asking. Hook setup lives in
   `HookSetup.cs` (`--install-hooks` / `--remove-hooks`, and the settings window's Add hooks
   and Remove hooks buttons), which only touches AgentLine's own hooks.
 - Commit nothing personal: no usernames, absolute home paths, emails, device names or tokens.

@@ -30,10 +30,10 @@ you at a glance which of your [Claude Code](https://code.claude.com/docs/en/over
 busy, which are done and which are stuck waiting on you. No more flipping between windows to check
 whether it's finished yet.
 
-And it costs you nothing: no account, no extra tokens, no peeking. AgentLine listens to the hooks the
-agents run on your own computer, so it never adds a word to your conversations or calls a model, and
-it never reads your prompts, the agent's replies or your logins. Nothing about your sessions leaves
-your machine.
+And it costs you nothing: no account, no extra tokens, no peeking. AgentLine listens to the agents'
+hooks (small commands they run on your own computer at each step of a session), so it never adds a
+word to your conversations or calls a model, and it never reads your prompts, the agent's replies
+or your logins. Nothing about your sessions leaves your machine.
 
 ![Claude Code and Codex in Windows Terminal and Antigravity in VS Code work at the same time. The AgentLine widget on the taskbar flashes amber while Claude Code waits for permission; hovering opens the panel with every session, and clicking Claude Code's row brings its terminal to the front to approve. When all three are done, each logo's tile turns green; clicking a row brings that session's window to the front and its green clears. Working stretches are sped up](https://github.com/user-attachments/assets/2102fe4f-6926-4e7c-a1b6-a9caf28f830b)
 
@@ -44,7 +44,8 @@ your machine.
 - **The session that needs you comes first:** the widget shows the one that most needs you. Hover
   it to see every session, and rest on one for its folder and what the turn has done so far.
 - **Back to the right tab in one click:** click a session to bring its terminal or VS Code window
-  to the front, on the session's own tab in Windows Terminal or herdr, or its terminal in Orca.
+  to the front, on the session's own tab in Windows Terminal or the [herdr](https://herdr.dev) terminal
+  app, or its terminal in [Orca](https://github.com/stablyai/orca).
 - **Done stays green until you've seen it:** a finished turn says what it did, such as
   `Done · Edited invoice.py +2`, and its tile stays green until you've looked at its window.
 - **Notifications when it matters:** when a session needs you and, if you like, when one finishes.
@@ -52,8 +53,6 @@ your machine.
 - **At home on the taskbar:** it follows light and dark mode, can be see-through like Windows' own
   taskbar buttons, shrinks to just a logo on a crowded taskbar, and can sit on every screen's
   taskbar.
-- **Private, and free to run:** no account, no usage data and no extra tokens. It never reads your
-  conversations or login tokens. [More on privacy](#privacy)
 
 ### The state, at a glance
 
@@ -103,7 +102,8 @@ AgentLine works with these agents:
 
 ### Windows 11
 
-1. Paste this into PowerShell. It downloads the latest installer, checks it and opens it
+1. Open PowerShell (press Start, type *PowerShell* and open it), paste this and press Enter. It
+   downloads the latest installer, checks it and opens it
    ([what the script does](docs/guide.md#the-powershell-command)):
 
    ```powershell
@@ -113,18 +113,23 @@ AgentLine works with these agents:
    Or download `AgentLine-Setup-<version>.exe` from the
    [latest release](https://github.com/exorev07/AgentLine/releases/latest) and run it. Either way
    it needs no admin rights, and nothing else has to be installed.
-2. Restart any Claude Code, Codex or Antigravity sessions that were already open.
+2. Restart any Claude Code, Codex or Antigravity sessions that were already open: type `/exit` or
+   close the terminal, then start the agent again (in VS Code, reload the window).
 3. Codex asks once to review the new hooks: choose **Trust all**.
-
-The widget appears next to the tray as soon as a session is open (a Codex or Antigravity session: with its first prompt).
+4. Start a session and send a prompt. The widget appears just left of the clock. Until a session is
+   open nothing shows on the taskbar; AgentLine's icon waits in the tray's **^** overflow. (The
+   installer starts AgentLine, and so does signing in to Windows while **Start at login** is on.)
 
 > [!NOTE]
 > The installer isn't code-signed yet, so Windows may warn about it, mostly when you download it
 > in a browser. To continue, keep the download, then choose **More info** > **Run anyway**.
 > Installers are [built in public](#code-signing-policy) from this repository's code.
 
-The [user guide](docs/guide.md) covers what the installer changes, updating, settings,
-troubleshooting and [uninstalling](docs/guide.md#uninstall).
+Wondering what it changes on your PC? The app, a small hook program and AgentLine's own entries in
+your agents' settings, each backed up first: see
+[what the installer changes](docs/guide.md#what-the-installer-changes). The
+[user guide](docs/guide.md) also covers updating, settings, [troubleshooting](docs/guide.md#troubleshooting)
+and [uninstalling](docs/guide.md#uninstall).
 
 ### Linux (experimental)
 
@@ -138,8 +143,8 @@ builds it from source. So far it has been tried on Linux Mint 22.3 with XFCE 4.1
 | Your desktop | What you get |
 |---|---|
 | XFCE on X11 | The panel widget, session list, notifications, and click to open a session's window |
-| Waybar or Polybar | The status as text in your bar, through the `agentline status` command. Not tried on a real setup yet |
-| Other desktops, and Wayland | Untested. There's no panel widget outside XFCE, and clicking a session can't bring up its window on Wayland |
+| Waybar or Polybar | The status as text in your bar, through the `agentline status` command. Untested (should work) |
+| Other desktops, and Wayland | Untested (the session list and notifications should work). There's no panel widget outside XFCE, and clicking a session can't bring up its window on Wayland |
 
 With the .NET 10 SDK, clang (or gcc) and XFCE's Generic Monitor plugin installed:
 
@@ -185,11 +190,11 @@ Claude Code, Codex and Antigravity can run a program when something happens in a
 hook writes the session's state to a file, and the app watches those files and updates the widget.
 [Read more](docs/guide.md#how-it-works)
 
-## Good to know
+## Limitations
 
 - Antigravity doesn't report when you press Esc or deny a permission prompt (nor does Claude Code
-  before 2.1.335), so the widget keeps the last state until something else happens, and turns grey
-  after 10 minutes without an update.
+  before 2.1.335), so the widget keeps the last state until something else happens, or until it goes
+  quiet (grey) after 10 minutes.
 - On a crowded taskbar the widget shrinks to its logo, then hides until there's room.
 - AgentLine doesn't show your token use or cost, as hooks don't report them. (It uses none itself.)
 
@@ -228,9 +233,7 @@ line: Free code signing provided by [SignPath.io](https://about.signpath.io), ce
   anyone else are reviewed before they are merged.
 - **Approvers:** [exorev07](https://github.com/exorev07) approves each release before it is
   signed.
-- **Privacy.** AgentLine sends nothing about you or your sessions anywhere. Its only network
-  call is the daily update check, which asks GitHub for the latest release number and can be
-  turned off; see [Privacy](#privacy).
+- **Privacy.** AgentLine sends nothing about you or your sessions anywhere; see [Privacy](#privacy).
 
 ## Licence and credits
 

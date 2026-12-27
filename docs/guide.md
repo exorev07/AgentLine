@@ -19,6 +19,11 @@ New here? Start with the [README](../README.md).
 You need 64-bit Windows 11 and Claude Code, the Codex CLI or the Antigravity CLI. The [README](../README.md#windows-11)
 has the install steps.
 
+AgentLine works through *hooks*: small commands that Claude Code, Codex and Antigravity run on your
+computer at each step of a session (a prompt sent, a tool run, the turn ending). The installer adds
+AgentLine's own hook, which tells the widget what each session is doing. Your other hooks and settings
+stay as they are.
+
 ### The PowerShell command
 
 The README's command runs [`web-install.ps1`](../web-install.ps1), a short script you can read first. It:
@@ -27,8 +32,9 @@ The README's command runs [`web-install.ps1`](../web-install.ps1), a short scrip
 2. checks the file against the SHA-256 GitHub lists for it, and stops if they don't match;
 3. opens the installer, the same one as on the release page, and deletes the download afterwards.
 
-The script changes nothing else itself. The installer still isn't code-signed, so Smart App Control
-or your antivirus may block it.
+The script changes nothing else itself. The installer still isn't code-signed, so your antivirus may
+block it, and if Smart App Control is on, Windows blocks it with no way to run it anyway: AgentLine can't
+be installed there until it's signed.
 
 ### What the installer changes
 
@@ -39,7 +45,7 @@ It installs for your Windows account only, and lists all of this before it start
 | The app | `%LOCALAPPDATA%\Programs\AgentLine\` |
 | The small hook program your agents run | `%LOCALAPPDATA%\AgentLine\` |
 | AgentLine's hooks, next to any you already have | `~/.claude/settings.json` (in `CLAUDE_CONFIG_DIR` if you set it); if Codex is installed, `~/.codex/hooks.json`; if Antigravity is installed, `~/.gemini/config/hooks.json` (each backed up first) |
-| Start at login (optional, on by default) | Change it later in AgentLine's settings or Task Manager > Startup apps |
+| Start at login (optional, on by default) | Change it later in AgentLine's settings, or in Windows' Settings > Apps > Startup |
 | A Start menu shortcut | "AgentLine" |
 
 ### Codex
@@ -80,7 +86,7 @@ The widget shows only while a Claude Code, Codex or Antigravity session is open.
 | Logo tile | State | Line 1 | Time |
 |---|---|---|---|
 | Plain | Working | What the agent is doing now, such as `Editing auth.ts` | Since you sent the prompt |
-| Flashes amber | Needs you | `Needs permission`, `Has a question`, `Plan ready for review`, `Needs your input`, an API error, or (Antigravity) a step or token limit | How long it has waited |
+| Flashes amber | Needs you | `Needs permission`, `Has a question`, `Plan ready for review`, `Needs your input`, an API error, or (Antigravity) `Stopped: step limit reached` or `Stopped: token budget reached` | How long it has waited |
 | Green until you look at it, then plain | Done | `Done` and what the turn did, such as `Done · Edited invoice.py +2` or `Done · 14 Tool calls`. `Stopped` when you ended the turn with Esc or by denying a prompt (Codex, and Claude Code 2.1.335 or later) | How long ago it finished |
 | Plain, with the logo grey | Quiet | The last known action | How long since the last update |
 
@@ -94,7 +100,8 @@ The widget shows only while a Claude Code, Codex or Antigravity session is open.
 - **+N** counts your other sessions. Sessions that haven't had a prompt yet aren't counted, but
   they're listed when you hover.
 - **Quiet** means a working or waiting session hasn't changed for 10 minutes. You can change how long
-  that takes; [Known limitations](#known-limitations) explains why it's needed.
+  that takes under Settings > Sessions > **Mark as quiet after**;
+  [Known limitations](#known-limitations) explains why it's needed.
 
 With several sessions open, the widget shows the one that most needs you: first any that needs you,
 then working, then the most recently finished. Every agent's sessions rank the same.
@@ -135,15 +142,16 @@ so for as long as it lasts.
   <img src="images/settings-dark.png" width="600" alt="The settings window">
 </p>
 
-Changes are saved at once, in `%LOCALAPPDATA%\AgentLine\settings.json`.
+Open the settings from the right-click menu (on the widget or the tray icon), or by left-clicking the
+tray icon. Changes are saved at once, in `%LOCALAPPDATA%\AgentLine\settings.json`.
 
 | Section | What you can change |
 |---|---|
 | **General** | Show the widget, start at login, theme (follow Windows, dark or light), and what a left-click on the tray icon does |
 | **Widget** | Which taskbar it's on, its size (full or logo only), its background, and whether it shows the project, model, time and `+N` |
-| **Sessions** | When a session goes quiet (5, 10, 15 or 30 minutes, or never), and whether to list sessions that haven't had a prompt yet |
-| **Notifications** | When a session needs you (on by default), when one finishes (off by default), and the sound |
-| **About** | Update check, hook status, add or remove the hooks, export, import or reset settings, logs, licences and uninstall |
+| **Sessions** | **Mark as quiet after** (5, 10, 15 or 30 minutes, or Never; 10 by default), and **Show unused sessions**: whether to list sessions that haven't had a prompt yet |
+| **Notifications** | When a session needs you (on by default), when one finishes (off by default), and **Play a sound** (off by default) |
+| **About** | Update check, hook status, add or remove the hooks, export, import or reset settings, **Logs** (View logs, Open folder), licences and **Uninstall AgentLine** |
 
 A few of these need explaining:
 
@@ -154,9 +162,9 @@ A few of these need explaining:
   displays** is on (Settings > Personalization > Taskbar > Taskbar behaviors). While the screen you
   chose is unplugged or has no taskbar, the widget moves to the main one.
 - **Notifications.** They're sent only while the session's window isn't already in front (in Windows
-  Terminal and herdr, while the session's tab isn't the one showing), and name the agent while sessions of more than one agent are open. Clicking one opens the session. Windows holds them back under
-  Do not disturb, and doesn't keep them in the notification centre: once one fades, the widget is where
-  to look.
+  Terminal and herdr, while the session's tab isn't the one showing), and name the agent while sessions
+  of more than one agent are open. Clicking one opens the session. Windows holds them back under Do not
+  disturb, and doesn't keep them in the notification centre: once one fades, the widget is where to look.
 - **Remove hooks** takes AgentLine's hooks out without uninstalling. Click twice to confirm.
 
 ## Troubleshooting
@@ -164,15 +172,27 @@ A few of these need explaining:
 <details>
 <summary><b>The widget doesn't appear</b></summary>
 
-It only shows while a Claude Code, Codex or Antigravity session is open. Restart sessions that were open before you
-installed, and check that **Show the widget** is on. Settings > About > **Hooks** shows the last event
-AgentLine received from each agent.
+Go through these in order:
+
+1. **Is a session open?** The widget only shows while a Claude Code, Codex or Antigravity session is open
+   (a Codex or Antigravity one from its first prompt).
+2. **Is AgentLine running?** Look for its icon in the tray's **^** overflow. If it isn't there, start
+   AgentLine from the Start menu.
+3. **Did you restart your sessions after installing?** Sessions that were already open don't have the
+   hooks yet.
+4. **Is the widget turned on?** Right-click the tray icon and check that **Show the widget** is ticked.
+5. **Is the taskbar crowded, or on the left or right?** See "The widget is only a logo" below.
+6. **Is the taskbar itself, Start or Search active?** Click into another window (see "The widget
+   appears only after I click somewhere else" below).
+7. **Are the hooks working?** Settings > About > **Hooks** shows the last event AgentLine received from
+   each agent. If it shows none, press **Add hooks** there.
 </details>
 
 <details>
 <summary><b>Codex sessions don't appear</b></summary>
 
-Codex runs new hooks only once you trust them: in Codex, run `/hooks` and trust AgentLine's. If you
+Codex runs new hooks only once you trust them: in Codex, run `/hooks` and trust AgentLine's hooks (or
+restart Codex and choose **Trust all** when it asks). If you
 installed Codex after AgentLine, press **Add hooks** in AgentLine's settings (About > Hooks). A new Codex
 session shows up with its first prompt.
 </details>
@@ -345,8 +365,8 @@ If Explorer restarts, the widget comes back by itself.
 
 ## Uninstall
 
-Use Windows' Settings > Apps > Installed apps, or the **Uninstall** button at the bottom of AgentLine's
-settings. It removes the app, its hooks (your own stay), the login entry, the shortcut, and its settings and
+Use Windows' Settings > Apps > Installed apps, or **Uninstall AgentLine** at the bottom of AgentLine's
+settings (About). It removes the app, its hooks (your own stay), the login entry, the shortcut, and its settings and
 logs.
 
 The backups of your agents' settings are left on purpose, next to the originals, with names like

@@ -383,9 +383,11 @@ from the first prompt, as Claude Code's own timer does. After Esc the file still
 What the app does with this today: a file whose agent process is gone (no process
 with that id, or one with a different start time) is deleted. The widget is shown only while
 at least one session remains. A `working` or `needs_you` file with no update for
-10 minutes (the default; a setting) is shown grey ("12m ago" on the widget, "no update for 12m" in the hover panel), and a file with no update for 24 hours
-is ignored (the only limit for files without `agent_pid`). Apart from deleting dead
-sessions' files, the app never changes state files.
+10 minutes (the default; a setting) is shown grey ("12m ago" on the widget, "no update for 12m"
+in the hover panel), and a file with no update for 24 hours is ignored (the only limit for files
+without `agent_pid`, which are deleted after a week). A file whose `updated_at` is in the future
+(a clock that was stepped back) is shown grey with "time unknown". Apart from deleting dead or
+abandoned sessions' files, the app never changes state files.
 
 Its Windows notifications rely on two things here: a wait starts when `state` becomes
 `needs_you` or `needs_you_since` changes, and a turn has finished when the state goes from

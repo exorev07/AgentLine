@@ -10,3 +10,6 @@
 
 - [ ] Follows the rules in [CONTRIBUTING.md](https://github.com/exorev07/AgentLine/blob/main/CONTRIBUTING.md#rules): no new network
       calls, nothing personal in the commits, the hook still builds with Windows' own compiler
+- [ ] No agent's hook command, matcher or timeout changed
+- [ ] Docs updated: hooks/README.md for state file or event changes, README or the guides for
+      anything users see

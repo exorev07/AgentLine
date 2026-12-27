@@ -1,7 +1,7 @@
 # Security
 
-AgentLine runs on your own computer, reads the state files its hook writes, changes only its own
-entries in the agents' hook settings, and makes one network call (the Windows app's daily update
+AgentLine runs on your own computer, reads the state files its hook writes (and terminal titles,
+to switch to a session's tab), changes only its own entries in the agents' hook settings, and makes one network call (the Windows app's daily update
 check, which you can turn off; the Linux app makes none). It never reads an agent's
 credentials, cookies or transcripts. If you find a way it falls short of that, or any other
 security problem, please tell me privately.
@@ -13,8 +13,8 @@ Use GitHub's private reporting: the repository's **Security** tab >
 Only you and the maintainer see the report.
 
 Please don't open a public issue for a security problem. Say what you found, how to reproduce
-it, and the AgentLine version and your system (Windows version, or Linux distribution). I'll reply as soon as I can and credit you in the
-release notes unless you'd rather not be named.
+it, and the AgentLine version and your system (Windows version, or Linux distribution). I'll
+reply as soon as I can and credit you in the release notes unless you'd rather not be named.
 
 ## Supported versions
 

@@ -30,6 +30,18 @@ sessions whose agent has gone. The hook has [its own notes](../../hooks/linux/RE
 - **Start at login** is `~/.config/autostart/agentline.desktop`; off marks it `Hidden=true`.
 - **Settings** are stored under the same names as on Windows, in `~/.local/share/AgentLine/settings.json`.
 
+## Where things are
+
+- `Program.cs`: the commands below, and starting the app. `Instance.cs`: one AgentLine per user.
+- `Sessions.cs`: watching the state folder. `PanelWidget.cs`, `Genmon.cs`, `WidgetImage.cs`: the panel
+  widget. `Focus.cs`, `Display.cs`: bringing up a window. `Autostart.cs`: start at login.
+  `DesktopNotifications.cs`: notifications over D-Bus.
+- `Gui/`: the Avalonia side: session list, settings, and when to notify (`Notifier.cs`). `Themes/`, `Palette.cs`,
+  `Logos.cs`: colours and logos.
+- Shared with Windows, compiled from `../AgentLine` and `../../hooks`: `HookSetup.cs`, `SessionState.cs`,
+  `Settings.cs`, `ProcessCheck.cs` and others (the project file lists them); Linux-only code in them is
+  inside `#if AGENTLINE_LINUX`.
+
 ## Commands
 
 | Command | What it does |
@@ -62,6 +74,8 @@ would ask to trust its hooks again.
 
 ## Build and test
 
+Needs the .NET 10 SDK, clang (or gcc) with the zlib headers for the hook, and python3 for the tests.
+
 ```sh
 export AVALONIA_TELEMETRY_OPTOUT=1   # Avalonia's build step sends usage data otherwise
 dotnet build src/AgentLine.Linux -c Release -o src/AgentLine.Linux/bin/out
@@ -70,6 +84,12 @@ src/AgentLine.Linux/test-install.sh  # install.sh end to end, in a temporary HOM
 ```
 
 `install.sh`, the test scripts and the GitHub workflow set `AVALONIA_TELEMETRY_OPTOUT` themselves.
+`install.sh` publishes the app (`dotnet publish -r <rid> --self-contained false`) rather than building
+it: `test-install.sh` is what checks that path.
+
+To try a build without installing it, run `src/AgentLine.Linux/bin/out/agentline` (set `DOTNET_ROOT` if
+`dotnet` isn't on your `PATH`). It takes over from an installed AgentLine. To try it without real
+sessions, point `AGENTLINE_STATE_DIR` at a folder of made-up state files.
 
 The tests give every run a temporary `HOME` (and their own XDG folders and runtime folder), so
 they never touch the real `~/.claude`, `~/.codex`, settings or running AgentLine. Nothing in them
