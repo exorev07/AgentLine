@@ -74,6 +74,9 @@ OutputBaseFilename=AgentLine-Setup-{#AppVersion}
 UsePreviousTasks=no
 
 [Messages]
+; Sessions already open keep the hooks they started with and call the deleted hook program
+; until they restart (install.ps1 and install.sh say the same).
+UninstalledAll=%1 was removed from your computer.%n%nRestart any Claude Code, Codex or Antigravity sessions that are still open: until then they keep calling AgentLine's hook, which is gone.
 WelcomeLabel2=This will install [name/ver] on this computer (for your Windows account only, so no admin rights are needed).%n%nAgentLine is a small widget that sits on your taskbar and shows what Claude Code, Codex and Antigravity are doing: working, waiting for you, or done. Keep an eye on your sessions from any app, and click the widget to jump back to the session's window.
 ; There is one option, so the page asks about it directly. What happens without it is
 ; explained under the box ([Code], InitializeWizard).
@@ -115,8 +118,6 @@ Type: filesandordirs; Name: "{localappdata}\AgentLine"
 
 [Code]
 const
-  ClaudeSettings = '~\.claude\settings.json';
-  CodexHooks = '~\.codex\hooks.json';
   AntigravityHooks = '~\.gemini\config\hooks.json';
   RunKey = 'Software\Microsoft\Windows\CurrentVersion\Run';
   ApprovedKey = 'Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run';
@@ -154,6 +155,36 @@ begin
 end;
 
 // The hook files the installer changes, for messages: settings.json, and each other agent's.
+// A path in the user's folder written from ~, as the Ready page writes the others.
+function Tilde(Path: String): String;
+var
+  Home: String;
+begin
+  Home := AddBackslash(ExpandConstant('{%USERPROFILE}'));
+  if Pos(Lowercase(Home), Lowercase(Path)) = 1 then
+    Result := '~\' + Copy(Path, Length(Home) + 1, Length(Path))
+  else
+    Result := Path;
+end;
+
+// The files the app edits, as the Ready page and messages name them: CLAUDE_CONFIG_DIR and
+// CODEX_HOME move them, as in HookSetup.cs.
+function ClaudeSettings: String;
+begin
+  if GetEnv('CLAUDE_CONFIG_DIR') <> '' then
+    Result := Tilde(AddBackslash(GetEnv('CLAUDE_CONFIG_DIR')) + 'settings.json')
+  else
+    Result := '~\.claude\settings.json';
+end;
+
+function CodexHooks: String;
+begin
+  if GetEnv('CODEX_HOME') <> '' then
+    Result := Tilde(AddBackslash(GetEnv('CODEX_HOME')) + 'hooks.json')
+  else
+    Result := '~\.codex\hooks.json';
+end;
+
 function HookFiles: String;
 begin
   Result := ClaudeSettings;
@@ -396,8 +427,12 @@ begin
     Codex :=
       'Connect to Claude Code, so AgentLine can see what Claude Code is doing:' + NewLine +
       Space + 'Adds AgentLine''s hooks to ' + ClaudeSettings + NewLine;
-  if HasCodex then
-    Codex := Codex + Space + 'and to ' + CodexHooks + ' (Codex asks you once to trust them)' + NewLine;
+  // The trust note on a line of its own after a path of the user's choosing, which may be long.
+  if HasCodex and (CodexHooks = '~\.codex\hooks.json') then
+    Codex := Codex + Space + 'and to ' + CodexHooks + ' (Codex asks you once to trust them)' + NewLine
+  else if HasCodex then
+    Codex := Codex + Space + 'and to ' + CodexHooks + NewLine +
+      Space + '(Codex asks you once to trust them)' + NewLine;
   if HasAntigravity then
     Codex := Codex + Space + 'and to ' + AntigravityHooks + NewLine;
   if WizardIsTaskSelected('startatlogin') then
@@ -416,10 +451,32 @@ begin
     'AgentLine never reads your agents'' logins or chats, and goes online only to check for updates.';
 end;
 
+// The hook program an agent runs at every tool call. It may be running while Setup copies
+// the new one, and Windows won't overwrite a running program, which would stop Setup with a
+// Retry/Abort box (one a silent update, as winget runs, can't answer). Windows does let a
+// running program be renamed, so the old one is moved aside first and deleted afterwards, or
+// at the next update or the uninstall if it's still running then.
+function HookProgram: String;
+begin
+  Result := ExpandConstant('{localappdata}\AgentLine\agentline-hook.exe');
+end;
+
+procedure MoveOldHookAside;
+begin
+  if not FileExists(HookProgram) then
+    Exit;
+  DeleteFile(HookProgram + '.old');   // left by an earlier update, if any
+  if not RenameFile(HookProgram, HookProgram + '.old') then
+    Log('Could not move the old hook program aside; copying over it.');
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
+  if CurStep = ssInstall then
+    MoveOldHookAside;
   if CurStep <> ssPostInstall then
     Exit;
+  DeleteFile(HookProgram + '.old');   // fails harmlessly while an agent still runs it
   // Sets Task Manager's flag for the login entry, the same switch the app's menu uses.
   if StartsAtLogin then
     RunApp('--start-at-login on')

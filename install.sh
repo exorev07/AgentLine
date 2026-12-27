@@ -34,8 +34,8 @@
 #                            (hook, app, settings and session state).
 #                            The .agentline-backup-* copies next to the settings files are kept.
 #   -y, --yes                Don't ask for confirmation.
-#   --settings-path FILE     Claude Code settings file to edit. Defaults to
-#                            ~/.claude/settings.json; mainly for testing.
+#   --settings-path FILE     Claude Code settings file to edit. Defaults to settings.json in
+#                            CLAUDE_CONFIG_DIR or ~/.claude; mainly for testing.
 #   --codex-hooks-path FILE  Codex hooks file to edit. Defaults to hooks.json in CODEX_HOME or
 #                            ~/.codex; mainly for testing. Only edited when its folder exists
 #                            (install) or the file exists (uninstall).
@@ -54,7 +54,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 
 uninstall=0
 yes=0
-settings_path=$HOME/.claude/settings.json
+settings_path=${CLAUDE_CONFIG_DIR:-$HOME/.claude}/settings.json
 codex_hooks_path=${CODEX_HOME:-$HOME/.codex}/hooks.json
 antigravity_hooks_path=$HOME/.gemini/config/hooks.json
 while [ $# -gt 0 ]; do

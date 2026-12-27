@@ -66,7 +66,7 @@ export PATH="$tmp/bin:$PATH" FAKE_XFCONF="$tmp/xfconf.json" AGENTLINE_PANEL_PLUG
 app() {
     case "$home" in "$tmp"/*) ;; *) echo "refusing to run with HOME=$home"; exit 1 ;; esac
     # Every XDG folder from the temporary HOME (CI runners set XDG_CONFIG_HOME and the like).
-    env -u XDG_DATA_HOME -u XDG_CONFIG_HOME -u XDG_CACHE_HOME -u CODEX_HOME HOME="$home" \
+    env -u XDG_DATA_HOME -u XDG_CONFIG_HOME -u XDG_CACHE_HOME -u CODEX_HOME -u CLAUDE_CONFIG_DIR HOME="$home" \
         AGENTLINE_STATE_DIR="${app_state:-$home/.local/share/AgentLine/state}" "$app_bin" "$@"
 }
 

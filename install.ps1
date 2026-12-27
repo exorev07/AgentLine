@@ -36,7 +36,8 @@
     Don't ask for confirmation.
 
 .PARAMETER SettingsPath
-    Claude Code settings file to edit. Defaults to ~/.claude/settings.json; mainly for testing.
+    Claude Code settings file to edit. Defaults to settings.json in CLAUDE_CONFIG_DIR or
+    ~/.claude; mainly for testing.
 
 .PARAMETER CodexHooksPath
     Codex hooks file to edit. Defaults to hooks.json in CODEX_HOME or ~/.codex; mainly for
@@ -55,7 +56,7 @@
 param(
     [switch]$Uninstall,
     [switch]$Yes,
-    [string]$SettingsPath = (Join-Path $HOME '.claude\settings.json'),
+    [string]$SettingsPath = (Join-Path $(if ($env:CLAUDE_CONFIG_DIR) { $env:CLAUDE_CONFIG_DIR } else { Join-Path $HOME '.claude' }) 'settings.json'),
     [string]$CodexHooksPath = (Join-Path $(if ($env:CODEX_HOME) { $env:CODEX_HOME } else { Join-Path $HOME '.codex' }) 'hooks.json'),
     [string]$AntigravityHooksPath = (Join-Path $HOME '.gemini\config\hooks.json')
 )
@@ -208,7 +209,17 @@ if ($LASTEXITCODE -ne 0) {
 
 & (Join-Path $PSScriptRoot 'hooks\build.ps1')
 New-Item -ItemType Directory -Path $InstallDir -Force | Out-Null
+# An agent may be running the hook right now (it runs at every tool call), and Windows won't
+# overwrite a running program. It does let one be renamed: move the old one aside, copy the
+# new one in, and delete the old one if it has finished (else at the next install).
+$OldHook = "$InstalledHook.old"
+Remove-Item -LiteralPath $OldHook -Force -ErrorAction SilentlyContinue
+if (Test-Path -LiteralPath $InstalledHook) {
+    try { Move-Item -LiteralPath $InstalledHook -Destination $OldHook -Force }
+    catch { }   # an older one still running there: then copy over it as before
+}
 Copy-Item -LiteralPath $BuiltHook -Destination $InstalledHook -Force
+Remove-Item -LiteralPath $OldHook -Force -ErrorAction SilentlyContinue
 
 if (-not (Invoke-HookSetup (Join-Path $stagedApp 'AgentLine.exe') 'install')) {
     Remove-Item -LiteralPath $staging -Recurse -Force -ErrorAction SilentlyContinue

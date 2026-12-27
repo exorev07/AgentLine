@@ -45,7 +45,7 @@ install_sh() {
     # Its own runtime folder and no display: the real AgentLine (its socket) is never reached,
     # and no app is started.
     mkdir -p "$tmp/run"
-    env -u CODEX_HOME -u DOTNET_ROOT -u DISPLAY -u WAYLAND_DISPLAY -u XDG_CONFIG_HOME -u XDG_CACHE_HOME -u XDG_CURRENT_DESKTOP \
+    env -u CODEX_HOME -u CLAUDE_CONFIG_DIR -u DOTNET_ROOT -u DISPLAY -u WAYLAND_DISPLAY -u XDG_CONFIG_HOME -u XDG_CACHE_HOME -u XDG_CURRENT_DESKTOP \
         HOME="$home" XDG_DATA_HOME="$home/data" XDG_RUNTIME_DIR="$tmp/run" \
         NUGET_PACKAGES="$nuget_cache" DOTNET="$dotnet_path" "$root/install.sh" "$@" > "$tmp/out.txt" 2>&1
 }

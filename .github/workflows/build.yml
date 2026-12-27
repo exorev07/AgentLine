@@ -67,7 +67,10 @@ jobs:
           }
           $version = Get-InnoVersion
           if (-not $version -or $version -lt [version]'6.7') {
-            choco upgrade innosetup -y --no-progress
+            # An exact version, so a release is never built with whatever Chocolatey serves
+            # that day (the package checks the download against its own checksum).
+            choco upgrade innosetup --version 6.7.1 -y --no-progress
+            if ($LASTEXITCODE -ne 0) { throw "choco couldn't install Inno Setup 6.7.1 (exit code $LASTEXITCODE)." }
             $version = Get-InnoVersion
           }
           # The wizard's look needs Inno Setup 6.7 or later.
