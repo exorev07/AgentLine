@@ -35,7 +35,7 @@ agents run on your own computer, so it never adds a word to your conversations o
 it never reads your prompts, the agent's replies or your logins. Nothing about your sessions leaves
 your machine.
 
-![A Codex session in Windows Terminal and Claude Code in VS Code work at the same time. The AgentLine widget on the taskbar shows the session that needs attention: amber while Claude Code waits for permission, then the Codex session once Claude Code is done. Hovering opens the panel with every session; clicking a row brings that session's window to the front, switching between Codex and VS Code. Working stretches are sped up](https://github.com/user-attachments/assets/a9a9daa2-f12e-4bd0-88a2-e7689edd0564)
+![Claude Code and Codex in Windows Terminal and Antigravity in VS Code work at the same time. The AgentLine widget on the taskbar flashes amber while Claude Code waits for permission; hovering opens the panel with every session, and clicking Claude Code's row brings its terminal to the front to approve. When all three are done, each logo's tile turns green; clicking a row brings that session's window to the front and its green clears. Working stretches are sped up](https://github.com/user-attachments/assets/2102fe4f-6926-4e7c-a1b6-a9caf28f830b)
 
 ## Features
 
