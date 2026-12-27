@@ -364,6 +364,9 @@ public partial class SessionRow : UserControl
     {
         DisplayState.Working => FormatElapsed(now - (session.TurnStartedAt ?? now)),
         DisplayState.NeedsYou => FormatElapsed(now - (session.NeedsYouSince ?? session.UpdatedAt ?? now)),
+        // Updated "in the future" (the clock was put back, or a damaged file; see GetDisplayState):
+        // how long it has been can't be told.
+        DisplayState.Quiet when session.SinceUpdate(now) < TimeSpan.Zero => "time unknown",
         DisplayState.Quiet => brief
             ? FormatRough(session.SinceUpdate(now)) + " ago"
             : "no update for " + FormatRough(session.SinceUpdate(now)),

@@ -89,16 +89,17 @@ public sealed class SessionState
     [JsonIgnore] public string AgentName => Agents.DisplayName(Agent);
 
     /// <summary>
-    /// True when the session's agent process is gone, e.g. its terminal was closed with X or
-    /// it crashed, so SessionEnd never ran. Without a recorded process we can't tell, and only
-    /// the 24 h HideAfter limit applies.
-    /// </summary>
-    /// <summary>
     /// True for a file left behind with no agent process to check (an older hook, or one that
     /// couldn't find the agent) and no update for a week: nothing will update it again, and it
     /// would otherwise be read at every reload for good. One with a process is IsDead's to judge.
     /// </summary>
     public bool IsAbandoned(DateTimeOffset now) => AgentPid == null && SinceUpdate(now) > ForgetAfter;
+
+    /// <summary>
+    /// True when the session's agent process is gone, e.g. its terminal was closed with X or
+    /// it crashed, so SessionEnd never ran. Without a recorded process we can't tell: the
+    /// 24 h HideAfter limit hides it, and IsAbandoned deletes it after a week.
+    /// </summary>
 
 #if AGENTLINE_LINUX
     public bool IsDead() =>
