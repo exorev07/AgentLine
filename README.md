@@ -44,7 +44,7 @@ your machine.
 - **The session that needs you comes first:** the widget shows the one that most needs you. Hover
   it to see every session, and rest on one for its folder and what the turn has done so far.
 - **Back to the right tab in one click:** click a session to bring its terminal or VS Code window
-  to the front, on the session's own tab in Windows Terminal, herdr or Orca.
+  to the front, on the session's own tab in Windows Terminal or herdr, or its terminal in Orca.
 - **Done stays green until you've seen it:** a finished turn says what it did, such as
   `Done · Edited invoice.py +2`, and its tile stays green until you've looked at its window.
 - **Notifications when it matters:** when a session needs you and, if you like, when one finishes.
@@ -116,7 +116,7 @@ AgentLine works with these agents:
 2. Restart any Claude Code, Codex or Antigravity sessions that were already open.
 3. Codex asks once to review the new hooks: choose **Trust all**.
 
-The widget appears next to the tray as soon as a session is open.
+The widget appears next to the tray as soon as a session is open (a Codex or Antigravity session: with its first prompt).
 
 > [!NOTE]
 > The installer isn't code-signed yet, so Windows may warn about it, mostly when you download it

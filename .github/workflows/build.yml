@@ -46,6 +46,8 @@ jobs:
           # The whole history, so the version the app reports carries the commit
           # (e.g. 1.6.0+abc1234), as it does in a local build.
           fetch-depth: 0
+          # Nothing here pushes: don't leave the token in .git/config while the build runs.
+          persist-credentials: false
 
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:

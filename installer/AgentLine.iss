@@ -394,7 +394,7 @@ begin
       Space + 'Adds AgentLine''s hooks to ' + ClaudeSettings + NewLine
   else
     Codex :=
-      'Connect to Claude Code, so AgentLine can see what Claude is doing:' + NewLine +
+      'Connect to Claude Code, so AgentLine can see what Claude Code is doing:' + NewLine +
       Space + 'Adds AgentLine''s hooks to ' + ClaudeSettings + NewLine;
   if HasCodex then
     Codex := Codex + Space + 'and to ' + CodexHooks + ' (Codex asks you once to trust them)' + NewLine;

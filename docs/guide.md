@@ -38,7 +38,7 @@ It installs for your Windows account only, and lists all of this before it start
 |---|---|
 | The app | `%LOCALAPPDATA%\Programs\AgentLine\` |
 | The small hook program your agents run | `%LOCALAPPDATA%\AgentLine\` |
-| AgentLine's hooks, next to any you already have | `~/.claude/settings.json`; if Codex is installed, `~/.codex/hooks.json`; if Antigravity is installed, `~/.gemini/config/hooks.json` (each backed up first) |
+| AgentLine's hooks, next to any you already have | `~/.claude/settings.json` (in `CLAUDE_CONFIG_DIR` if you set it); if Codex is installed, `~/.codex/hooks.json`; if Antigravity is installed, `~/.gemini/config/hooks.json` (each backed up first) |
 | Start at login (optional, on by default) | Change it later in AgentLine's settings or Task Manager > Startup apps |
 | A Start menu shortcut | "AgentLine" |
 
@@ -80,7 +80,7 @@ The widget shows only while a Claude Code, Codex or Antigravity session is open.
 | Logo tile | State | Line 1 | Time |
 |---|---|---|---|
 | Plain | Working | What the agent is doing now, such as `Editing auth.ts` | Since you sent the prompt |
-| Flashes amber | Needs you | `Needs permission`, `Needs your input`, or an API error | How long it has waited |
+| Flashes amber | Needs you | `Needs permission`, `Has a question`, `Plan ready for review`, `Needs your input`, an API error, or (Antigravity) a step or token limit | How long it has waited |
 | Green until you look at it, then plain | Done | `Done` and what the turn did, such as `Done · Edited invoice.py +2` or `Done · 14 Tool calls`. `Stopped` when you ended the turn with Esc or by denying a prompt (Codex, and Claude Code 2.1.335 or later) | How long ago it finished |
 | Plain, with the logo grey | Quiet | The last known action | How long since the last update |
 

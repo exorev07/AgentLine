@@ -29,7 +29,7 @@ body:
     attributes:
       label: AgentLine version
       description: >
-        Right-click the widget or tray icon (on Linux, the hover panel); the version is the first
+        Right-click the widget or tray icon (on Linux, the session list); the version is the first
         line of the menu. If you built it from source, add the commit (`git rev-parse --short HEAD`).
       placeholder: "1.6.0"
     validations:
@@ -89,7 +89,7 @@ body:
       label: Error log
       description: >
         Right-click the widget or tray icon > View logs, or open `%LOCALAPPDATA%\AgentLine\error.log`
-        (on Linux, right-click the hover panel, or open `~/.local/share/AgentLine/error.log`).
+        (on Linux, right-click the session list, or open `~/.local/share/AgentLine/error.log`).
         It has only times, errors and stack traces, with your user folder shown as `~`; still,
         read it before pasting and leave out anything you'd rather not share.
       render: text
