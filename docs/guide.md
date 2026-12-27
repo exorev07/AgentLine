@@ -253,6 +253,12 @@ shown as `~`. For questions, use [Discussions](https://github.com/exorev07/Agent
 
 - **A new session appears with its first prompt.** Codex reports a session only once you send it something.
 - **Model changes show late.** Codex reports nothing on `/model`; the new model appears with the next prompt.
+- **Automatic approval review shows as needing you.** When Codex lets its own reviewer approve
+  requests (`approvals_reviewer = auto_review`), it still reports the request as a permission prompt
+  and doesn't say the reviewer will decide. So the session flashes amber, and sends a "needs you"
+  notification if those are on, for the few seconds the review takes.
+- **Approving shows a little late.** Codex reports nothing on approval. The session goes back to
+  working when the approved command finishes, or about 10 seconds into a longer one.
 - **Several Codex terminals.** Codex doesn't say which terminal a session runs in, so AgentLine
   [works it out](../hooks/README.md#how-the-hook-finds-the-agents-process). With two or more started at
   about the same time, clicking a session may bring up the wrong one.
