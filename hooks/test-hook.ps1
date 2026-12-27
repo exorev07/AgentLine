@@ -427,8 +427,10 @@ try {
     Send-Event @{ hook_event_name = 'PermissionRequest'; turn_id = 't1'; model = 'gpt-6.3-astra'; tool_name = 'Bash'; tool_input = @{ command = 'curl https://example.com' } }
     Assert-State 'codex: permission request -> needs you' 'needs_you' 'Needs permission'
     Assert-True 'codex: wait start recorded' ($null -ne (Get-State).PSObject.Properties['needs_you_since'])
-    Send-Event @{ hook_event_name = 'PreModelRequest'; turn_id = 't1'; model = 'gpt-6.3-astra'; kind = 'sampling' }
-    Assert-State 'codex: model request never clears a wait' 'needs_you' 'Needs permission'
+    Send-Event @{ hook_event_name = 'PreModelRequest'; turn_id = 't1'; model = 'gpt-6.3-astra'; kind = 'background_compaction' }
+    Assert-State 'codex: background compaction leaves a wait' 'needs_you' 'Needs permission'
+    Send-Event @{ hook_event_name = 'PreModelRequest'; turn_id = 't1'; model = 'gpt-6.3-astra'; kind = 'sampling'; agent_id = 'a1'; agent_type = 'worker' }
+    Assert-State 'codex: a sub-agent model request leaves a wait' 'needs_you' 'Needs permission'
     Send-Event @{ hook_event_name = 'UserPromptSubmit'; prompt = 'also'; turn_id = 't1'; model = 'gpt-6.3-astra' }
     Assert-State 'codex: mid-turn message (same turn id) changes nothing' 'needs_you' 'Needs permission'
     Assert-True 'codex: mid-turn message keeps the clock' ((Get-State).turn_started_at -eq $turn)
@@ -436,6 +438,18 @@ try {
     Assert-State 'codex: approved tool finished -> working' 'working' 'Running curl https://example.com'
     Send-Event @{ hook_event_name = 'PostToolUse'; turn_id = 't1'; model = 'gpt-6.3-astra'; tool_name = 'Bash'; tool_input = @{ command = 'ls' }; tool_response = 'ok' }
     Assert-State 'codex: other tool results change nothing' 'working' 'Running curl https://example.com'
+
+    # A long approved command: Codex calls the model ~10 s in, before PostToolUse. And a request
+    # Codex's own reviewer rejects: no tool runs, the next model call is the only sign.
+    Send-Event @{ hook_event_name = 'PreToolUse'; turn_id = 't1'; model = 'gpt-6.3-astra'; tool_name = 'Bash'; tool_input = @{ command = 'Start-Sleep 20' } }
+    Send-Event @{ hook_event_name = 'PermissionRequest'; turn_id = 't1'; model = 'gpt-6.3-astra'; tool_name = 'Bash'; tool_input = @{ command = 'Start-Sleep 20' } }
+    Send-Event @{ hook_event_name = 'PreModelRequest'; turn_id = 't1'; model = 'gpt-6.3-astra'; kind = 'sampling'; attempt_number = 1 }
+    Assert-State 'codex: model request after a permission request ends the wait' 'working' 'Thinking'
+    Assert-True 'codex: no wait left' ($null -eq (Get-State).PSObject.Properties['needs_you_since'])
+    Send-Event @{ hook_event_name = 'PostToolUse'; turn_id = 't1'; model = 'gpt-6.3-astra'; tool_name = 'Bash'; tool_input = @{ command = 'Start-Sleep 20' }; tool_response = 'ok' }
+    Assert-State 'codex: its PostToolUse then changes nothing' 'working' 'Thinking'
+    Send-Event @{ hook_event_name = 'PreModelRequest'; turn_id = 't1'; model = 'gpt-6.3-astra'; kind = 'sampling' }
+    Assert-State 'codex: a model request while working changes nothing' 'working' 'Thinking'
 
     Send-Event @{ hook_event_name = 'Stop'; turn_id = 't1'; model = 'gpt-6-luna'; last_assistant_message = 'All done' }
     Assert-State 'codex: stop -> done' 'idle' 'Done'

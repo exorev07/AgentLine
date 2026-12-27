@@ -525,8 +525,10 @@ send '"hook_event_name":"PostModelRequest","turn_id":"t1","model":"gpt-6.3-astra
 send '"hook_event_name":"PermissionRequest","turn_id":"t1","model":"gpt-6.3-astra","tool_name":"Bash","tool_input":{"command":"curl https://example.com"}'
 check_state 'codex: permission request -> needs you' needs_you 'Needs permission'
 check 'codex: wait start recorded' is_true '"needs_you_since" in s'
-send '"hook_event_name":"PreModelRequest","turn_id":"t1","model":"gpt-6.3-astra","kind":"sampling"'
-check_state 'codex: model request never clears a wait' needs_you 'Needs permission'
+send '"hook_event_name":"PreModelRequest","turn_id":"t1","model":"gpt-6.3-astra","kind":"background_compaction"'
+check_state 'codex: background compaction leaves a wait' needs_you 'Needs permission'
+send '"hook_event_name":"PreModelRequest","turn_id":"t1","model":"gpt-6.3-astra","kind":"sampling","agent_id":"a1","agent_type":"worker"'
+check_state 'codex: a sub-agent model request leaves a wait' needs_you 'Needs permission'
 send '"hook_event_name":"UserPromptSubmit","prompt":"also","turn_id":"t1","model":"gpt-6.3-astra"'
 check_state 'codex: mid-turn message (same turn id) changes nothing' needs_you 'Needs permission'
 check 'codex: mid-turn message keeps the clock' eq "$(val 's["turn_started_at"]')" "$turn"
@@ -534,6 +536,18 @@ send '"hook_event_name":"PostToolUse","turn_id":"t1","model":"gpt-6.3-astra","to
 check_state 'codex: approved tool finished -> working' working 'Running curl https://example.com'
 send '"hook_event_name":"PostToolUse","turn_id":"t1","model":"gpt-6.3-astra","tool_name":"Bash","tool_input":{"command":"ls"},"tool_response":"ok"'
 check_state 'codex: other tool results change nothing' working 'Running curl https://example.com'
+
+# A long approved command: Codex calls the model ~10 s in, before PostToolUse. And a request
+# Codex's own reviewer rejects: no tool runs, the next model call is the only sign.
+send '"hook_event_name":"PreToolUse","turn_id":"t1","model":"gpt-6.3-astra","tool_name":"Bash","tool_input":{"command":"sleep 20"}'
+send '"hook_event_name":"PermissionRequest","turn_id":"t1","model":"gpt-6.3-astra","tool_name":"Bash","tool_input":{"command":"sleep 20"}'
+send '"hook_event_name":"PreModelRequest","turn_id":"t1","model":"gpt-6.3-astra","kind":"sampling","attempt_number":1'
+check_state 'codex: model request after a permission request ends the wait' working Thinking
+check 'codex: no wait left' is_true '"needs_you_since" not in s'
+send '"hook_event_name":"PostToolUse","turn_id":"t1","model":"gpt-6.3-astra","tool_name":"Bash","tool_input":{"command":"sleep 20"},"tool_response":"ok"'
+check_state 'codex: its PostToolUse then changes nothing' working Thinking
+send '"hook_event_name":"PreModelRequest","turn_id":"t1","model":"gpt-6.3-astra","kind":"sampling"'
+check_state 'codex: a model request while working changes nothing' working Thinking
 
 send '"hook_event_name":"Stop","turn_id":"t1","model":"gpt-6-luna","last_assistant_message":"All done"'
 check_state 'codex: stop -> done' idle Done

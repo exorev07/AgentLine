@@ -645,11 +645,23 @@ static class AgentLineHook
                 break;
 
             case "PreModelRequest":
-                // Codex calls the model again: after a failed call (written as an API error
-                // below) that means it is retrying, so it is working again. Otherwise nothing
-                // changes: this event can arrive just before a PermissionRequest, and must
-                // never clear a wait.
-                if (!codex || state != "needs_you" || Carry(old, "event", "") != "PostModelRequest") return;
+                // Codex calls the model again. After a failed call (written as an API error
+                // below) that means it is retrying. Right after a PermissionRequest it means
+                // the request was settled: nothing fires while a prompt waits for you (seen
+                // live, 0.180), and Codex runs this hook before the call goes out, so it can't
+                // arrive late. It comes ~10 s into a long approved command, when Codex checks
+                // in with the model, so the wait ends then instead of when the command ends;
+                // and when Codex's own reviewer (approvals_reviewer = auto_review) rejects a
+                // request, no tool runs and this is the only sign. Background compaction
+                // (kind other than "sampling") and sub-agents (agent_id) can call the model
+                // while the session waits, so they don't count. Otherwise nothing changes.
+                if (!codex || state != "needs_you") return;
+                string afterEvent = Carry(old, "event", "");
+                string kind = GetString(evt, "kind");
+                bool settled = afterEvent == "PermissionRequest"
+                    && (kind.Length == 0 || kind == "sampling")
+                    && GetString(evt, "agent_id").Length == 0;
+                if (afterEvent != "PostModelRequest" && !settled) return;
                 state = "working";
                 action = "Thinking";
                 break;

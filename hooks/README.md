@@ -206,7 +206,7 @@ Claude Code's) on turn events. Checked live with Codex CLI 0.177.
 | `PreToolUse` | `working` | Tool summary: `Running <command>` for `Bash`; for `apply_patch`, `Editing app.py`, `Writing notes.txt` (a new file), `Deleting old.txt` or `Editing 3 files` |
 | `PermissionRequest` | `needs_you` | `Needs permission` |
 | `PostToolUse` | `working`, only right after a `PermissionRequest` (the approved tool has finished); otherwise unchanged | That tool's summary |
-| `PreModelRequest` | `working`, only right after a failed model call (Codex is retrying); otherwise unchanged | `Thinking` |
+| `PreModelRequest` | `working`, only right after a failed model call (Codex is retrying) or a `PermissionRequest` (the request was settled; not for background compaction or a sub-agent); otherwise unchanged | `Thinking` |
 | `PostModelRequest` (`status` `failed`) | `needs_you` | `API error: ` + Codex's `error` text, or `API error` |
 | `PostModelRequest` (other) | unchanged | unchanged |
 | `Stop` | `idle` | `Done` |
@@ -219,11 +219,18 @@ What differs from Claude Code:
   together with the first prompt (0.8-1.5 s before `UserPromptSubmit`, seen in every live
   session), not when the terminal opens. So a freshly opened Codex shows nothing in the widget
   until you send it something; `Ready` is only ever seen for that moment.
-- **Approval ends the wait only when the tool finishes.** Codex fires nothing on approval;
-  `PostToolUse` comes once the approved tool is done (Claude Code: the next tool call).
-- **Model events never clear a wait.** `PostModelRequest` can arrive just before a
-  `PermissionRequest`, and `PreModelRequest` mid-wait, so neither may end `needs_you`
-  (except a retry after a failed call).
+- **Approval ends the wait a little later.** Codex fires nothing on approval, and nothing at
+  all while a prompt waits for you (seen live, 0.180). The next event is either `PostToolUse`
+  once the approved tool is done, or, for a command that runs longer than ~10 s, a
+  `PreModelRequest` while it still runs (Codex checks in with the model). Either ends the wait
+  (Claude Code: the next tool call).
+- **Codex's own reviewer.** With `approvals_reviewer = auto_review` a model reviews the request
+  instead of you, but `PermissionRequest` still fires first and says nothing about who decides
+  (no field, no environment variable; the reviewer fires no hooks). So the session shows
+  `needs_you` for the review, ~5-10 s, until `PostToolUse` (approved) or the next
+  `PreModelRequest` (rejected: no tool runs).
+- **`PostModelRequest` never clears a wait**: it can arrive just before a `PermissionRequest`
+  (only a failed one counts, as an API error).
 - **The model** comes with every event; `/model` fires nothing, so a new model shows from the
   next event on.
 - **A sandbox-blocked tool** gets `PreToolUse` and no `PostToolUse`; the next model request
