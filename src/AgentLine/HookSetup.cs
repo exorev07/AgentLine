@@ -319,7 +319,13 @@ public static class HookSetup
 
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
         if (File.Exists(path))
-            File.Copy(path, $"{path}.agentline-backup-{DateTime.Now:yyyyMMdd-HHmmss}", overwrite: true);
+        {
+            // Named to the second: two changes in one second (Remove hooks, then Add hooks)
+            // keep the first backup, the file as it was before AgentLine touched it.
+            string backup = $"{path}.agentline-backup-{DateTime.Now:yyyyMMdd-HHmmss}";
+            if (!File.Exists(backup))
+                File.Copy(path, backup);
+        }
 
         // Keep the file's own line endings: the agents write theirs with \n even on Windows, and
         // a file whose every line changed would look rewritten in a diff or a dotfiles repo. A

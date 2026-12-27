@@ -32,6 +32,12 @@ public sealed class SessionState
     /// </summary>
     private static readonly TimeSpan FutureSlack = TimeSpan.FromMinutes(2);
 
+    /// <summary>
+    /// A file with no agent process recorded and no update for this long is deleted (see
+    /// IsAbandoned): kept that long so a crash's file can still be looked at.
+    /// </summary>
+    private static readonly TimeSpan ForgetAfter = TimeSpan.FromDays(7);
+
     [JsonPropertyName("session_id")] public string SessionId { get; set; } = "";
     /// <summary>
     /// Which coding agent the session belongs to: "claude-code", "codex" or "antigravity". Files from before
@@ -87,6 +93,13 @@ public sealed class SessionState
     /// it crashed, so SessionEnd never ran. Without a recorded process we can't tell, and only
     /// the 24 h HideAfter limit applies.
     /// </summary>
+    /// <summary>
+    /// True for a file left behind with no agent process to check (an older hook, or one that
+    /// couldn't find the agent) and no update for a week: nothing will update it again, and it
+    /// would otherwise be read at every reload for good. One with a process is IsDead's to judge.
+    /// </summary>
+    public bool IsAbandoned(DateTimeOffset now) => AgentPid == null && SinceUpdate(now) > ForgetAfter;
+
 #if AGENTLINE_LINUX
     public bool IsDead() =>
         AgentPid is int pid

@@ -102,10 +102,11 @@ public sealed class SessionStore : IDisposable
                 foreach (string file in Directory.EnumerateFiles(SessionState.FolderPath, "*.json"))
                 {
                     SessionState? s = SessionState.TryLoad(file);
-                    if (s != null && s.IsDead())
+                    if (s != null && (s.IsDead() || s.IsAbandoned(DateTimeOffset.UtcNow)))
                     {
-                        // Its agent has gone without SessionEnd (terminal closed, crash).
-                        // Nothing will ever update the file again, so clear it away.
+                        // Its agent has gone without SessionEnd (terminal closed, crash), or
+                        // it was left behind a week ago with no process to check. Nothing
+                        // will ever update the file again, so clear it away.
                         TryDelete(file);
                     }
                     else if (s != null)

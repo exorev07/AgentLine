@@ -20,7 +20,7 @@ public static class Sessions
             {
                 if (SessionState.TryLoad(file) is not SessionState s)
                     continue;   // mid-swap or broken: skipped this time
-                if (s.IsDead())
+                if (s.IsDead() || s.IsAbandoned(DateTimeOffset.UtcNow))   // as on Windows (SessionStore)
                 {
                     if (clearDead)
                         TryDelete(file);
