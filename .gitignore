@@ -30,5 +30,5 @@ installer/out/
 # Personal Claude Code notes (AGENTS.md is the shared guidance; CLAUDE.md imports it)
 CLAUDE.local.md
 
-# Local media kept out of the repo (e.g. full-quality demo recordings)
-local-media/
+# Notes, test scripts and media kept on this machine, out of the repo
+local/
