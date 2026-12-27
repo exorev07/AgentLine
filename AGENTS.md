@@ -72,8 +72,11 @@ name: `Notifier.cs` (notifications), `TrayIcon.cs`, `AppMenu.cs` (the right-clic
     open; the app retries every 2 s and logs that once per run of refusals.
 - **Sessions:**
   - **Order and display:** `SessionState.Ordered` (needs you > working > the rest); the widget
-    shows the first, the hover panel (`FlyoutWindow`) shows it in full at the top
-    (`SessionDetails`) and the rest as rows (`FlyoutRow`) that open to the same details on hover.
+    shows the first. The hover panel (`FlyoutWindow`) lists every session as a row (`FlyoutRow`)
+    under group headings (needs you, working, done = unseen per `DoneSeen`, idle), in start order
+    within a group so rows don't trade places; a row opens to the full details (`SessionDetails`)
+    on hover. While open, the window only grows, never shrinks (a see-through window flickers
+    when resized).
     A finished turn's action says what it did (`SessionState.ActionWithSummary`), from the turn's
     files and tool count only. The widget and the rows are the same `SessionRow`; the widget turns
     on its extras in `MainWindow`'s constructor; line 2 is JetBrains Mono (`MonospaceLineTwo`).

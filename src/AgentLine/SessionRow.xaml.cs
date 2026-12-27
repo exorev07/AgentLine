@@ -167,7 +167,7 @@ public partial class SessionRow : UserControl
 
     /// <summary>
     /// Sets all of line 2 (project, "|", model) in the time's monospace font, so the line reads
-    /// as one piece. Used by the box and the hover panel's rows (and, by hand, its top block).
+    /// as one piece. Used by the box and the hover panel's rows (and, by hand, their open details).
     /// </summary>
     public void MonospaceLineTwo()
     {
@@ -205,7 +205,7 @@ public partial class SessionRow : UserControl
     /// <summary>
     /// Puts text in a monospace TextBlock with each space as its own smaller run (a TextBlock can
     /// hold several runs of text, each with its own size), so "Opus 5.5" isn't gappy. Also used
-    /// by the hover panel's top block.
+    /// by a hover panel row's open details (SessionDetails).
     /// </summary>
     internal static void SetNarrowSpaced(TextBlock block, string text)
     {
@@ -312,7 +312,7 @@ public partial class SessionRow : UserControl
 
     /// <summary>
     /// Lines the logo up with the action's line instead of centring it on both lines, as the
-    /// hover panel's top block does. Used by the panel's rows; the widget keeps it centred.
+    /// open details (SessionDetails) do. Used by the panel's rows; the widget keeps it centred.
     /// </summary>
     public void PutLogoByAction()
     {
@@ -348,7 +348,7 @@ public partial class SessionRow : UserControl
     /// <summary>Whether Show may start the needs-you flash (see AgentLogo.FlashAllowed).</summary>
     public bool FlashAllowed { set => StateIcon.FlashAllowed = value; }
 
-    // ---- Shared with SessionDetails (the hover panel's top block) ----
+    // ---- Shared with SessionDetails (a hover panel row's open details) ----
 
     /// <summary>
     /// The time text. Working: time since the prompt, ticking (as Claude Code's own timer).

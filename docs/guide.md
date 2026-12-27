@@ -108,10 +108,11 @@ then working, then the most recently finished. Every agent's sessions rank the s
 
 ## Hover, click and right-click
 
-- **Hover** for a panel with every session. The session the widget shows is at the top in full: the
-  whole action, project, model, time, folder, and stats such as
+- **Hover** for a panel with every session, grouped under Needs you, Working, Done (finished, not
+  looked at yet) and Idle. Within a group, sessions keep the order they started in. Rest the pointer
+  on a session to see its details: the whole action, folder, and stats such as
   `12 Tool calls · 3 Files edited · Accept edits · Open 1h 05m` (tool calls and edited files count
-  the current turn). Rest the pointer on another session to see its details.
+  the current turn).
 - **Click** the widget, or a session in the panel, to bring that session's window to the front:
   Windows Terminal, the classic console or VS Code. In Windows Terminal it also switches to the
   session's tab, and in [herdr](https://herdr.dev) (the desktop app or herdr in a terminal) to the
@@ -150,7 +151,7 @@ tray icon. Changes are saved at once, in `%LOCALAPPDATA%\AgentLine\settings.json
 |---|---|
 | **General** | Show the widget, start at login, theme (follow Windows, dark or light), and what a left-click on the tray icon does |
 | **Widget** | Which taskbar it's on, its size (full or logo only), its background, and whether it shows the project, model, time and `+N` |
-| **Sessions** | **Mark as quiet after** (5, 10, 15 or 30 minutes, or Never; 10 by default), and **Show unused sessions**: whether to list sessions that haven't had a prompt yet |
+| **Sessions** | **Mark as quiet after** (5, 10, 15 or 30 minutes, or Never; 10 by default), and **Show unused sessions**: whether to list sessions that haven't had a prompt yet, and **Show details on hover**: whether resting the pointer on a session in the hover panel opens its details (on by default) |
 | **Notifications** | When a session needs you (on by default), when one finishes (off by default), and **Play a sound** (off by default) |
 | **About** | Update check, hook status, add or remove the hooks, export, import or reset settings, **Logs** (View logs, Open folder), licences and **Uninstall AgentLine** |
 

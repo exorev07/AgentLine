@@ -7,8 +7,8 @@ using System.Windows.Shapes;
 namespace AgentLine;
 
 /// <summary>
-/// The hover panel's top block: one session in full (see SessionDetails.xaml). The widget and
-/// the panel's rows cut the action short; this shows all of it, plus the folder and a stats
+/// One session in full (see SessionDetails.xaml), shown when a hover panel row opens
+/// (FlyoutRow). The widget and the closed rows cut the action short; this shows all of it, plus the folder and a stats
 /// line such as "12 Tool calls · 3 Files edited · Accept edits · Open 1h 05m". Parts a state
 /// file doesn't have (older hook, nothing done yet) are left out.
 /// </summary>
@@ -64,6 +64,12 @@ public partial class SessionDetails : UserControl
         StatsText.Text = stats;
         StatsText.Visibility = stats.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
+
+    /// <summary>
+    /// How much taller the action could still get, in DIPs, as last measured: it wraps onto at
+    /// most two lines (MaxHeight), so a one-line action has one line's room left.
+    /// </summary>
+    public double ActionRoomLeft => Math.Max(0, ActionText.MaxHeight - ActionText.DesiredSize.Height);
 
     /// <summary>Stops the needs-you flash, e.g. when the panel closes.</summary>
     public void StopPulse() => StateIcon.StopFlash();

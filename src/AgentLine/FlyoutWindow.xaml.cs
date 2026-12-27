@@ -1,6 +1,8 @@
+using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
@@ -9,11 +11,13 @@ using System.Windows.Threading;
 namespace AgentLine;
 
 /// <summary>
-/// The hover panel: the session the box shows, in full (SessionDetails), then every other
-/// open session as a row, in the same order the box picks from (needs you, working, the rest).
-/// Clicking either brings that session's window to the front; the panel stays open. Resting the mouse on a row
-/// opens it to the same full details (FlyoutRow), until the mouse leaves the rows. MainWindow decides when the panel opens and
-/// closes.
+/// The hover panel: every open session as a compact row, grouped under small headings in the
+/// order of what needs the user most: needs you, working, done (finished, not seen yet), idle.
+/// Within a group the rows stay in the order the sessions started, so a row moves only when
+/// its session changes group (as herdr keeps its list in a fixed order). Clicking a row brings
+/// that session's window to the front; the panel stays open. Resting the mouse on a row opens
+/// it to the full details (FlyoutRow), until the mouse leaves the rows. MainWindow decides
+/// when the panel opens and closes.
 /// </summary>
 public partial class FlyoutWindow : Window
 {
@@ -23,11 +27,19 @@ public partial class FlyoutWindow : Window
     private const double PanelInset = 1 + 4;   // the panel's border and padding, each side
 
     // How long the mouse rests on a row before it opens. Passing over rows (on the way from the
-    // widget to the top block, say) opens nothing, so the panel doesn't jump about.
+    // widget to a row further up, say) opens nothing, so the panel doesn't jump about.
     private static readonly TimeSpan RowOpenDelay = TimeSpan.FromMilliseconds(300);
     private readonly DispatcherTimer _rowTimer = new() { Interval = RowOpenDelay };
     private FlyoutRow? _pendingRow;   // the row the mouse is resting on, until the delay is up
-    private readonly List<FlyoutRow> _rows = new();
+    private readonly List<FlyoutRow> _rows = new();   // in the order shown
+    // Each session keeps its own row while it's open, wherever it moves, so an open row stays
+    // open and the amber flash doesn't restart when the order changes.
+    private readonly Dictionary<string, FlyoutRow> _rowsById = new();
+
+    // The groups, in the order shown, and a heading for each (made once, shown when not empty).
+    private enum Group { NeedsYou, Working, Done, Idle }
+    private static readonly string[] GroupNames = { "Needs you", "Working", "Done", "Idle" };
+    private readonly GroupHeading[] _headings;
 
     // Opening and closing, like Windows 11's own taskbar flyouts: the panel slides out of the
     // taskbar's side by a few DIPs while it fades in, and fades out when it closes. Curve and
@@ -52,7 +64,7 @@ public partial class FlyoutWindow : Window
     private Taskbar.Info? _tb;
     private int _height;   // the window's height in pixels, as last placed (room for an open row included)
 
-    /// <summary>Raised when the top block or a row is clicked, with its session.</summary>
+    /// <summary>Raised when a row is clicked, with its session.</summary>
     public event Action<SessionState>? SessionClicked;
 
     public FlyoutWindow()
@@ -61,14 +73,12 @@ public partial class FlyoutWindow : Window
         // Create the native window now (still hidden), so it can be placed before it shows.
         _hwnd = new WindowInteropHelper(this).EnsureHandle();
         Panel.RenderTransform = _slide;
+        _headings = GroupNames.Select(name => new GroupHeading(name)).ToArray();
         Closed += (_, _) =>
         {
             StopAnimation();
             _rowTimer.Stop();
         };
-        MakeClickable(DetailsHost, () => Details.Session, restingKey: "RaisedBrush");
-        // Over the top block: no row is about to open.
-        DetailsHost.MouseEnter += (_, _) => CancelPendingRow();
         _rowTimer.Tick += (_, _) =>
         {
             _rowTimer.Stop();
@@ -133,15 +143,15 @@ public partial class FlyoutWindow : Window
         _tb = tb;
         bool wasOpen = IsVisible;   // reopened while fading out: carry on from where it is
         Update(sessions, now);
-        DetailsHost.SetResourceReference(Border.BackgroundProperty, "RaisedBrush");   // no hover left over from last time
         CancelPendingRow();
         foreach (FlyoutRow row in _rows)
         {
-            row.Root.Background = Brushes.Transparent;
+            row.Root.Background = Brushes.Transparent;   // no hover left over from last time
             if (!wasOpen)
                 row.Close(instantly: true);   // every row starts closed
         }
-        Place();
+        // Fitted afresh while hidden; while it's still on screen (fading out), only ever grown.
+        Place(fit: !wasOpen);
 
         if (wasOpen)
             _slideFrom = new Vector(_slide.X, _slide.Y);   // no jump back to the start
@@ -156,33 +166,44 @@ public partial class FlyoutWindow : Window
 
     /// <summary>
     /// How tall the window needs to be, in pixels, slide room aside: the panel with every row
-    /// closed, plus room for the tallest row to open into. So it stays the same while rows open
-    /// and close; only the panel inside grows and shrinks (resizing a see-through window on every
-    /// frame would flicker). The extra room is see-through, and clicks pass through it.
+    /// closed, plus room for the tallest row to open into, with its action on two lines (it may
+    /// wrap while open). So it stays the same while rows open, close and grow; only the panel
+    /// inside changes (resizing a see-through window flickers). The extra room is see-through,
+    /// and clicks pass through it.
     /// </summary>
     private int MeasureHeight(Taskbar.Info tb)
     {
+        // Lay out what changed first (a row moving to a new height): Measure on its own returns
+        // the panel's last size while a row below it has changed but the panel hasn't been
+        // laid out since, and the row's height counted against that stale size put the window
+        // a few pixels off, a resize every so often while a row moved.
+        Panel.UpdateLayout();
         Thickness margin = Panel.Margin;
         Panel.Margin = new Thickness(0);   // the slide's room is added in Place
         Panel.Measure(new Size(FlyoutWidth, double.PositiveInfinity));
         Panel.Margin = margin;
         double closed = Panel.DesiredSize.Height - _rows.Sum(r => r.ExtraHeight);
-        double roomToOpen = _rows.Count == 0 ? 0 : _rows.Max(r => r.OpenHeight) - FlyoutRow.CollapsedHeight;
+        double roomToOpen = _rows.Count == 0 ? 0 : _rows.Max(r => r.TallestOpenHeight) - FlyoutRow.CollapsedHeight;
         return (int)Math.Ceiling((closed + roomToOpen) * tb.Scale);
     }
 
     /// <summary>
     /// Sizes and places the window for the panel's current content, next to the box it was
-    /// opened from. Also used while open, when the content grows or shrinks (a session comes or
-    /// goes, the action wraps onto another line).
+    /// opened from. fit: exactly the height needed, for a panel about to show. Otherwise (while
+    /// it shows) the window only ever grows: resizing a see-through window shows its old picture
+    /// at the new size for a frame before WPF draws the new one, which looked like a flicker
+    /// when it happened on every update. A panel that needs less room just leaves more of the
+    /// window see-through above it (it sits at the taskbar's edge), until the next open.
     /// </summary>
-    private void Place()
+    private void Place(bool fit)
     {
         if (_tb is not Taskbar.Info tb)
             return;
         Taskbar.Rect box = _box;
         int width = (int)Math.Round(FlyoutWidth * tb.Scale);
         int height = MeasureHeight(tb);
+        if (!fit && height <= _height)
+            return;
         _height = height;
         int gap = (int)Math.Round(GapToTaskbar * tb.Scale);
         // Above the taskbar, or below it if the taskbar is at the top of its screen. On a
@@ -240,11 +261,13 @@ public partial class FlyoutWindow : Window
         else
             height += slide;
 
-        // Twice on purpose: if the flyout was last on a screen with a different DPI, moving it
-        // makes WPF rescale it to that screen's DPI and pick its own size. The second call
-        // then sets the exact size, now that it's on the right screen.
+        // Twice when fitting on purpose: if the flyout was last on a screen with a different
+        // DPI, moving it makes WPF rescale it to that screen's DPI and pick its own size. The
+        // second call then sets the exact size, now that it's on the right screen. Growing
+        // while open stays on the same screen, so once is enough.
         SetWindowPos(_hwnd, HWND_TOPMOST, x, y, width, height, SWP_NOACTIVATE);
-        SetWindowPos(_hwnd, HWND_TOPMOST, x, y, width, height, SWP_NOACTIVATE);
+        if (fit)
+            SetWindowPos(_hwnd, HWND_TOPMOST, x, y, width, height, SWP_NOACTIVATE);
     }
 
     /// <summary>Fades the flyout out, then hides it. The window itself stays, ready for next time.</summary>
@@ -258,7 +281,6 @@ public partial class FlyoutWindow : Window
     private void FinishClosing()
     {
         Hide();
-        Details.StopPulse();
         CancelPendingRow();
         foreach (FlyoutRow row in _rows)
         {
@@ -326,43 +348,90 @@ public partial class FlyoutWindow : Window
     }
 
     /// <summary>
-    /// Redraws the panel: the first session in full at the top, the rest as rows below. Reuses
-    /// the rows there are so hover and pulse don't restart. Resizes the window if open and the
-    /// content's height changed. Needs at least one session.
+    /// Redraws the panel: each group's heading, then its sessions as rows. Each session keeps
+    /// its row, so hover and pulse don't restart; the panel's contents are put back in order
+    /// only when the order really changed. Grows the window if open and the content needs more
+    /// room. Needs at least one session.
     /// </summary>
     public void Update(IReadOnlyList<SessionState> sessions, DateTimeOffset now)
     {
         if (sessions.Count == 0)
             return;
-        Details.Show(sessions[0], now);
 
-        int others = sessions.Count - 1;
-        Divider.Visibility = others > 0 ? Visibility.Visible : Visibility.Collapsed;
-        while (_rows.Count > others)
+        // Grouped, then in the order the sessions started, so rows don't trade places within a
+        // group when one gets a new prompt. Sessions from an older hook without a start time
+        // go first; the id breaks ties so the order is always the same.
+        var grouped = sessions
+            .Select(s => (Session: s, Group: GroupOf(s, now)))
+            .OrderBy(x => x.Group)
+            .ThenBy(x => x.Session.SessionStartedAt ?? DateTimeOffset.MinValue)
+            .ThenBy(x => x.Session.SessionId, StringComparer.Ordinal)
+            .ToList();
+
+        // Rows for sessions that ended go.
+        var open = grouped.Select(x => x.Session.SessionId).ToHashSet();
+        foreach (string id in _rowsById.Keys.Where(id => !open.Contains(id)).ToList())
         {
-            FlyoutRow gone = _rows[^1];
+            FlyoutRow gone = _rowsById[id];
             gone.Close(instantly: true);   // stops its opening/closing animation
             gone.StopPulse();              // and the amber flash, which runs forever otherwise
             if (_pendingRow == gone)
                 CancelPendingRow();
-            _rows.RemoveAt(_rows.Count - 1);
-            Rows.Children.RemoveAt(Rows.Children.Count - 1);
-        }
-        while (_rows.Count < others)
-        {
-            FlyoutRow row = MakeRow();
-            _rows.Add(row);
-            Rows.Children.Add(row.Entry);
-        }
-        for (int i = 0; i < others; i++)
-        {
-            _rows[i].DividerAbove = i > 0;   // the first row has the divider under the top block
-            _rows[i].Show(sessions[i + 1], now);
+            _rowsById.Remove(id);
         }
 
-        if (IsVisible && _tb is Taskbar.Info tb && MeasureHeight(tb) != _height)
-            Place();
+        // What the panel should hold, top to bottom: each group's heading, then its rows.
+        var contents = new List<UIElement>();
+        _rows.Clear();
+        Group? current = null;
+        for (int i = 0; i < grouped.Count; i++)
+        {
+            (SessionState session, Group group) = grouped[i];
+            if (group != current)
+            {
+                GroupHeading heading = _headings[(int)group];
+                heading.Count = grouped.Count(x => x.Group == group);
+                heading.First = current == null;
+                contents.Add(heading.Element);
+            }
+            if (!_rowsById.TryGetValue(session.SessionId, out FlyoutRow? row))
+            {
+                row = MakeRow();
+                _rowsById[session.SessionId] = row;
+            }
+            row.DividerAbove = group == current;   // a divider between rows of the same group
+            row.Show(session, now);
+            _rows.Add(row);
+            contents.Add(row.Entry);
+            current = group;
+        }
+
+        // Taking an element out and putting it back makes WPF lay it out and hover-test it again,
+        // so only when something moved, came or went.
+        if (!contents.SequenceEqual(Rows.Children.Cast<UIElement>()))
+        {
+            Rows.Children.Clear();
+            foreach (UIElement element in contents)
+                Rows.Children.Add(element);
+        }
+
+        if (IsVisible)
+            Place(fit: false);   // grows the window only if the panel needs more room now
     }
+
+    // Which group a session is shown in. Done = a finished turn the user hasn't seen yet: the
+    // ones with the green tile (DoneSeen). A turn that has only just finished stays with the
+    // working ones for the moment it takes to find out whether the user is looking at it, so
+    // it moves once (to Done or Idle) rather than twice. Quiet sessions (no word for a long
+    // time) and ones never prompted go with the idle ones.
+    private static Group GroupOf(SessionState s, DateTimeOffset now) => s.GetDisplayState(now) switch
+    {
+        DisplayState.NeedsYou => Group.NeedsYou,
+        DisplayState.Working => Group.Working,
+        DisplayState.Idle when DoneSeen.IsPending(s) => Group.Working,
+        DisplayState.Idle when DoneSeen.IsNew(s) => Group.Done,
+        _ => Group.Idle,
+    };
 
     private FlyoutRow MakeRow()
     {
@@ -377,7 +446,9 @@ public partial class FlyoutWindow : Window
         row.Root.MouseEnter += (_, _) =>
         {
             CancelPendingRow();
-            if (row.IsOpen)
+            // Settings' "Show details on hover" off: rows stay compact (read each time, so
+            // flipping it takes effect at once).
+            if (row.IsOpen || !Settings.Current.ExpandRowsOnHover)
                 return;
             _pendingRow = row;
             _rowTimer.Start();
@@ -393,11 +464,12 @@ public partial class FlyoutWindow : Window
         return row;
     }
 
-    // The mouse isn't on any row (it moved to the top block, the top divider or off the panel):
-    // close whichever is open.
+    // The mouse isn't on the rows any more (it left the panel, or is on its edge): close
+    // whichever is open. A divider or a group's heading between two rows counts as on them, so
+    // moving on to a row in the next group hands over as between neighbours.
     private void CloseRowsIfOffThem()
     {
-        if (_rows.Any(r => r.Entry.IsMouseOver))   // a row, or the divider above one
+        if (Rows.IsMouseOver)
             return;
         foreach (FlyoutRow row in _rows)
             row.Close();
@@ -409,29 +481,53 @@ public partial class FlyoutWindow : Window
         _pendingRow = null;
     }
 
-    // Hover colour and click for the top block and each row. Transparent, not null: WPF only
-    // sees the mouse over parts that are painted.
-    // restingKey: the palette colour when the mouse isn't on it (the top block's raised shade);
-    // none for the rows.
-    private void MakeClickable(Border target, Func<SessionState?> session, string? restingKey = null)
+    // Hover colour and click for each row. Transparent, not null: WPF only sees the mouse over
+    // parts that are painted.
+    private void MakeClickable(Border target, Func<SessionState?> session)
     {
-        void Rest()
-        {
-            if (restingKey == null)
-                target.Background = Brushes.Transparent;
-            else
-                target.SetResourceReference(Border.BackgroundProperty, restingKey);
-        }
-        Rest();
+        target.Background = Brushes.Transparent;
         // The hover colour by name, from the light or dark palette (see Theme).
         target.MouseEnter += (_, _) => target.SetResourceReference(Border.BackgroundProperty, "HoverBrush");
-        target.MouseLeave += (_, _) => Rest();
+        target.MouseLeave += (_, _) => target.Background = Brushes.Transparent;
         target.MouseLeftButtonUp += (_, e) =>
         {
             if (session() is SessionState s)
                 SessionClicked?.Invoke(s);
             e.Handled = true;
         };
+    }
+
+    /// <summary>
+    /// A group's heading above its rows, e.g. "Working  2": the name in the secondary grey and
+    /// the count in the quieter one, small, lined up with the rows' logos.
+    /// </summary>
+    private sealed class GroupHeading
+    {
+        private readonly Run _count = new();
+
+        public TextBlock Element { get; }
+
+        public GroupHeading(string name)
+        {
+            var nameRun = new Run(name);
+            nameRun.SetResourceReference(TextElement.ForegroundProperty, "SecondaryTextBrush");
+            _count.SetResourceReference(TextElement.ForegroundProperty, "IdleBrush");
+            Element = new TextBlock { FontSize = 12, FontWeight = FontWeights.SemiBold };
+            Element.Inlines.Add(nameRun);
+            Element.Inlines.Add(new Run("  "));
+            Element.Inlines.Add(_count);
+        }
+
+        public int Count
+        {
+            set => _count.Text = value.ToString(CultureInfo.CurrentCulture);
+        }
+
+        /// <summary>The top heading sits close to the panel's edge; the others leave a gap to the group above.</summary>
+        public bool First
+        {
+            set => Element.Margin = new Thickness(8, value ? 4 : 10, 8, 2);
+        }
     }
 
     // ---- Win32 ----

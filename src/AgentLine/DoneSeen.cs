@@ -48,6 +48,18 @@ internal static class DoneSeen
     }
 
     /// <summary>
+    /// True if the session's turn has just finished and hasn't been looked at yet, so it isn't
+    /// known whether it will turn green (IsNew) or count as seen. Takes a moment (see Check).
+    /// </summary>
+    public static bool IsPending(SessionState s)
+    {
+        if (!Finished(s))
+            return false;
+        string key = Key(s);
+        return !Checked.Contains(key) && !Seen.Contains(key);
+    }
+
+    /// <summary>
     /// The user brought the session up (a click on the widget, a panel row or a notification).
     /// Only a finished turn is marked: a turn still running stays new once it finishes.
     /// </summary>

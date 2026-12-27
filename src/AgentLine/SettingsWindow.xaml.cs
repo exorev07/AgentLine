@@ -31,6 +31,7 @@ public partial class SettingsWindow : FluentWindow
     private const string TimerIcon = "";      // a stopwatch
     private const string ListIcon = "";       // a bulleted list
     private const string MoonIcon = "";       // a crescent moon (quiet hours)
+    private const string ExpandIcon = "\uE70D";   // a chevron pointing down (opens)
     private const string TabsIcon = "";       // task view (windows side by side)
 
     private const string BellIcon = "\uEA8F";     // a bell
@@ -101,6 +102,7 @@ public partial class SettingsWindow : FluentWindow
     private readonly ToggleSwitch _showProject, _showModel, _showTime, _showOtherCount;
     private readonly ComboBox _quietAfter;
     private readonly ToggleSwitch _showReady;
+    private readonly ToggleSwitch _expandRows;
     private readonly ToggleSwitch _notifyNeedsYou, _notifyFinished, _notifySound;
     private ToggleSwitch _checkForUpdates = null!;
 
@@ -193,6 +195,10 @@ public partial class SettingsWindow : FluentWindow
             "Claude Code sessions opened but not prompted yet, such as tabs VS Code restores when it starts. "
             + "Codex and Antigravity show a session only from its first prompt.",
             on => Settings.Current.ShowReadySessions = on, "ready new vs code empty codex claude antigravity");
+        _expandRows = AddToggle(ExpandIcon, "Show details on hover",
+            "In the hover panel, resting the pointer on a session opens it to show the whole action, its folder "
+            + "and stats. Off keeps every row compact.",
+            on => Settings.Current.ExpandRowsOnHover = on, "expand open details panel flyout compact rows");
 
         // ---- Notifications ----
         AddSection("Notifications", "Sent only while the session's window isn't in front. Click one to go to the session. "
@@ -916,6 +922,7 @@ public partial class SettingsWindow : FluentWindow
             _showOtherCount.IsChecked = s.ShowOtherCount;
             _quietAfter.SelectedIndex = Array.IndexOf(Settings.QuietChoices, s.QuietAfterMinutes);
             _showReady.IsChecked = s.ShowReadySessions;
+            _expandRows.IsChecked = s.ExpandRowsOnHover;
             _notifyNeedsYou.IsChecked = s.NotifyNeedsYou;
             _notifyFinished.IsChecked = s.NotifyFinished;
             _notifySound.IsChecked = s.NotifySound;

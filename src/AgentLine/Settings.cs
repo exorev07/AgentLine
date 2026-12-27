@@ -80,6 +80,8 @@ public sealed class Settings
     public int QuietAfterMinutes { get; set; } = 10;
     /// <summary>Whether sessions that were opened but never prompted (IsReady) are shown at all.</summary>
     public bool ShowReadySessions { get; set; } = true;
+    /// <summary>Whether a hover panel row opens to the session's full details when the mouse rests on it.</summary>
+    public bool ExpandRowsOnHover { get; set; } = true;
 
     // ---- Notifications (Windows notifications, sent only while the session's window isn't in front) ----
     public bool NotifyNeedsYou { get; set; } = true;

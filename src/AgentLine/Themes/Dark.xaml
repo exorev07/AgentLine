@@ -7,7 +7,7 @@
     <SolidColorBrush x:Key="BoxBrush" Color="#262624"/>            <!-- box and flyout fill -->
     <SolidColorBrush x:Key="DividerBrush" Color="#3a3a37"/>        <!-- +N divider, flyout border -->
     <SolidColorBrush x:Key="HoverBrush" Color="#30302e"/>          <!-- flyout row under the mouse -->
-    <SolidColorBrush x:Key="RaisedBrush" Color="#2d2d2b"/>         <!-- hover panel's top block, just below the hover colour -->
+    <SolidColorBrush x:Key="RaisedBrush" Color="#2d2d2b"/>         <!-- the menu's title row, just below the hover colour -->
     <SolidColorBrush x:Key="TileBrush" Color="#2c2c2a"/>           <!-- the logo's tile on the widget, just above the box -->
     <SolidColorBrush x:Key="BoxEdgeBrush" Color="Transparent"/>    <!-- no edge on dark: the box already stands out from the taskbar -->
     <SolidColorBrush x:Key="SeeThroughBrush" Color="#0DFFFFFF"/>     <!-- see-through widget: a faint wash over the taskbar, like Windows' own highlights -->

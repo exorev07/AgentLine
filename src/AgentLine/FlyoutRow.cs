@@ -5,9 +5,8 @@ using System.Windows.Media;
 namespace AgentLine;
 
 /// <summary>
-/// One of the hover panel's rows below the divider. Normally a compact SessionRow (40 DIP);
-/// when the mouse rests on it, it opens to show the same full details as the panel's top block
-/// (SessionDetails), and closes again when the mouse leaves the rows (moving to another row
+/// One of the hover panel's rows. Normally a compact SessionRow (40 DIP); when the mouse rests
+/// on it, it opens to show the session's full details (SessionDetails), and closes again when the mouse leaves the rows (moving to another row
 /// keeps it open until that one opens, then the two swap in one movement). The height
 /// moves frame by frame on FrameClock, like the panel's own slide, while the compact and the
 /// full view cross-fade. FlyoutWindow decides when a row opens.
@@ -54,7 +53,7 @@ public sealed class FlyoutRow
         // how much shows. The details stay laid out (just see-through) so they can be measured.
         _compact.Height = CollapsedHeight;
         _compact.MonospaceLineTwo();                       // line 2 as on the widget
-        _compact.SetTextSizes(action: 14, lineTwo: 13);   // as the panel's top block (SessionDetails)
+        _compact.SetTextSizes(action: 14, lineTwo: 13);   // as the open details (SessionDetails)
         _compact.PutLogoByAction();                        // so does its logo
         _compact.VerticalAlignment = VerticalAlignment.Top;
         _full.VerticalAlignment = VerticalAlignment.Top;
@@ -73,7 +72,7 @@ public sealed class FlyoutRow
             ClipToBounds = true,
         };
 
-        // Like the divider under the panel's top block (FlyoutWindow.xaml).
+        // Between two rows of the same group (FlyoutWindow puts a heading between groups).
         _divider = new Border { Height = 1, Margin = new Thickness(8, 4, 8, 4) };
         _divider.SetResourceReference(Border.BackgroundProperty, "DividerBrush");
         var entry = new StackPanel { Background = Brushes.Transparent };   // painted, so it can be hovered
@@ -109,10 +108,24 @@ public sealed class FlyoutRow
             Close(instantly: true);
         _compact.Show(session, now);
         _full.Show(session, now);
-        // The action may have wrapped onto another line while open.
-        if (IsOpen && !_animating)
-            SetHeight(OpenHeight);
+        // While open, a new height (the action wrapped onto its second line, or back onto one)
+        // is moved to smoothly, at the speed of an opening, from wherever the row is now.
+        // Snapping to each message's height made the panel's top edge jump with every message.
+        // Costs little: a quarter of a second of frames, only when the line count changes.
+        if (IsOpen)
+        {
+            double height = OpenHeight;
+            if (Math.Abs(height - _to) > 0.5)
+                StartMoving(height, OpenMs);
+        }
     }
+
+    /// <summary>
+    /// The tallest the row can get when open with what its session shows now: its open height,
+    /// plus the room the action still has to wrap onto a second line. FlyoutWindow makes room for
+    /// this, so a row growing while open never needs the window to grow.
+    /// </summary>
+    public double TallestOpenHeight => OpenHeight + _full.ActionRoomLeft;
 
     public void Open() => Move(open: true, instantly: false, OpenMs);
 
@@ -136,16 +149,24 @@ public sealed class FlyoutRow
         if (open == IsOpen && !instantly)
             return;
         IsOpen = open;
-        _durationMs = durationMs;
-        _from = Root.Height;
-        _to = open ? OpenHeight : CollapsedHeight;
-        _startMs = double.NaN;
+        double to = open ? OpenHeight : CollapsedHeight;
         if (instantly)
         {
             Stop();
+            _to = to;
             SetHeight(_to);
             return;
         }
+        StartMoving(to, durationMs);
+    }
+
+    // Moves the height from where it is now to `to`, frame by frame.
+    private void StartMoving(double to, double durationMs)
+    {
+        _durationMs = durationMs;
+        _from = Root.Height;
+        _to = to;
+        _startMs = double.NaN;
         if (!_animating)
         {
             _useRefresh = FrameClock.AppliesTo(Root);

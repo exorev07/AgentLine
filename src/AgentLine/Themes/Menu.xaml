@@ -75,7 +75,7 @@
     </Style>
 
     <!-- The title row at the top: "AgentLine x.y.z" in the accent colour, centred across the
-         menu, on the raised shade the hover panel's top block uses. Not clickable (AppMenu
+         menu, on the raised shade (RaisedBrush). Not clickable (AppMenu
          sets IsEnabled false), so it has no hover and the arrow keys skip it. -->
     <Style x:Key="MenuTitle" TargetType="MenuItem">
         <Setter Property="Template">
