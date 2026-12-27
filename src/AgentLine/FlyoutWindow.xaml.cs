@@ -341,7 +341,8 @@ public partial class FlyoutWindow : Window
         while (_rows.Count > others)
         {
             FlyoutRow gone = _rows[^1];
-            gone.Close(instantly: true);   // also stops its animation
+            gone.Close(instantly: true);   // stops its opening/closing animation
+            gone.StopPulse();              // and the amber flash, which runs forever otherwise
             if (_pendingRow == gone)
                 CancelPendingRow();
             _rows.RemoveAt(_rows.Count - 1);

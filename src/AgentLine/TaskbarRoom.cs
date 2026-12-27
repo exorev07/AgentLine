@@ -39,7 +39,10 @@ public sealed class TaskbarRoom : IDisposable
         _taskbar = taskbar;
         // A one-shot timer, re-armed after each check, so two checks never overlap.
         // A check takes about 20 ms, so running it all the time costs next to nothing.
-        _timer = new Timer(_ => Check(), null, TimeSpan.Zero, Timeout.InfiniteTimeSpan);
+        // Started only once _timer is set: Check locks on it, and a timer started at once can
+        // fire on the thread pool before the assignment above has happened.
+        _timer = new Timer(_ => Check(), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+        _timer.Change(TimeSpan.Zero, Timeout.InfiniteTimeSpan);
     }
 
     /// <summary>

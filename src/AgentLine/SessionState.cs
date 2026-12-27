@@ -26,6 +26,12 @@ public sealed class SessionState
     /// <summary>A file with no update for this long is ignored (e.g. left behind by a crash).</summary>
     public static readonly TimeSpan HideAfter = TimeSpan.FromHours(24);
 
+    /// <summary>
+    /// How far ahead of the clock an update time may be before it counts as wrong (the hook and
+    /// the app share one clock, so only a clock put back, or a damaged file, gets past this).
+    /// </summary>
+    private static readonly TimeSpan FutureSlack = TimeSpan.FromMinutes(2);
+
     [JsonPropertyName("session_id")] public string SessionId { get; set; } = "";
     /// <summary>
     /// Which coding agent the session belongs to: "claude-code", "codex" or "antigravity". Files from before
@@ -159,8 +165,11 @@ public sealed class SessionState
         if (!active)
             return DisplayState.Idle;
         // Working or needs-you with no update for this long (a setting, 10 min unless
-        // changed) is shown as quiet.
-        if (SinceUpdate(now) > Settings.Current.QuietAfter)
+        // changed) is shown as quiet. So is one updated "in the future" (the clock was put
+        // back since, or a damaged file): how long it has been can't be told, and it would
+        // otherwise stay on top for good. Its next update brings it back.
+        TimeSpan since = SinceUpdate(now);
+        if (since > Settings.Current.QuietAfter || since < -FutureSlack)
             return DisplayState.Quiet;
         return State == "working" ? DisplayState.Working : DisplayState.NeedsYou;
     }

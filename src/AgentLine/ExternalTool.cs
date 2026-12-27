@@ -48,10 +48,14 @@ public static class ExternalTool
             Task<string> errors = p.StandardError.ReadToEndAsync();
             if (!p.WaitForExit(timeoutMs))
             {
-                try { p.Kill(); } catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { }
+                try { p.Kill(entireProcessTree: true); } catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { }
                 return null;
             }
             if (p.ExitCode != 0)
+                return null;
+            // The output ends only when every process holding the pipe has closed it: one the
+            // tool left running (a server it started) would make this wait forever.
+            if (!output.Wait(timeoutMs))
                 return null;
             return JsonDocument.Parse(output.Result);
         }

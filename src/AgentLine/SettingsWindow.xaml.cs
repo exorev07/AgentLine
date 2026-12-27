@@ -127,7 +127,7 @@ public partial class SettingsWindow : FluentWindow
         AddSection("General");
         _showWidget = AddToggle(ViewIcon, "Show the widget",
             "The widget on the taskbar. AgentLine keeps running in the tray while it's off.",
-            on => ((App)Application.Current).SetBoxShown(on), "widget box hide pause");
+            on => Settings.Current.ShowWidget = on, "widget box hide pause");   // saved by the toggle, which shows or hides it
         RoomBannerButton.Click += (_, _) => AppMenu.OpenInShell("ms-settings:taskbar");
         _startAtLogin = AddToggle(PowerIcon, "Start at login",
             "Start AgentLine when you sign in to Windows. Also in Settings > Apps > Startup.",
@@ -179,7 +179,7 @@ public partial class SettingsWindow : FluentWindow
             "How long the session has been working, waiting for you, or idle.",
             on => Settings.Current.ShowTime = on, "timer clock duration");
         _showOtherCount = AddToggle(ListIcon, "Count of other sessions",
-            "The +N on the right: how many other sessions are open.",
+            "The +N on the right: how many other sessions are open, not counting ones that haven't had a prompt yet.",
             on => Settings.Current.ShowOtherCount = on, "number more plus");
 
         // ---- Sessions ----
@@ -1046,8 +1046,7 @@ public partial class SettingsWindow : FluentWindow
         Resources["ToggleSwitchFillOn"] = Shade(1);
         Resources["ToggleSwitchFillOnPointerOver"] = Shade(0.9);
         Resources["ToggleSwitchFillOnPressed"] = Shade(0.8);
-        var knob = new SolidColorBrush(Theme.IsLight ? Colors.White : Color.FromRgb(0x1f, 0x1e, 0x1d));
-        knob.Freeze();
+        var knob = (Brush)FindResource("ToggleKnobOnBrush");
         foreach (string key in new[] { "ToggleSwitchKnobFillOn", "ToggleSwitchKnobFillOnPointerOver",
                      "ToggleSwitchKnobFillOnPressed" })
             Resources[key] = knob;

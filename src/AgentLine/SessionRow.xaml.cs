@@ -345,6 +345,9 @@ public partial class SessionRow : UserControl
     /// <summary>Stops the needs-you flash, e.g. when the box hides.</summary>
     public void StopPulse() => StateIcon.StopFlash();
 
+    /// <summary>Whether Show may start the needs-you flash (see AgentLogo.FlashAllowed).</summary>
+    public bool FlashAllowed { set => StateIcon.FlashAllowed = value; }
+
     // ---- Shared with SessionDetails (the hover panel's top block) ----
 
     /// <summary>

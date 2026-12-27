@@ -272,6 +272,9 @@ public partial class MainWindow : Window
             Row.StopPulse();
             return "none";
         }
+        // The amber flash runs forever: not while the box is hidden (paused, or no room), where
+        // it would keep WPF drawing frames for nothing. The first redraw once it shows starts it.
+        Row.FlashAllowed = Visibility == Visibility.Visible;
         return Row.Show(_sessions[0], now);
     }
 
@@ -379,6 +382,7 @@ public partial class MainWindow : Window
         if (_menuOpen)
             Box.ContextMenu.IsOpen = false;
         CloseFlyout();
+        Row.StopPulse();
         Visibility = Visibility.Hidden;
     }
 

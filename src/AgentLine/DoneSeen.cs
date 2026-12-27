@@ -95,11 +95,14 @@ internal static class DoneSeen
         }, ui);
     }
 
-    // Drops turns of sessions that have ended, so the file stays small, and saves.
+    // Keeps only the open sessions' current turns, so the file stays small, and saves. Turns of
+    // sessions that have ended go, and so do a session's earlier turns: only its latest turn
+    // can be green.
     private static void Forget(IReadOnlyList<SessionState> sessions)
     {
-        var open = sessions.Select(s => s.SessionId + "|").ToList();
-        Seen.RemoveWhere(key => !open.Any(key.StartsWith));
+        var current = sessions.Select(Key).ToHashSet();
+        Seen.RemoveWhere(key => !current.Contains(key));
+        Checked.RemoveWhere(key => !current.Contains(key));
         Save();
     }
 

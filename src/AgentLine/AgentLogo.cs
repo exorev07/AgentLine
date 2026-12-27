@@ -61,6 +61,12 @@ public sealed class AgentLogo : Grid
         _wash = tile;
     }
 
+    /// <summary>
+    /// False while the logo can't be seen (the widget hidden): then "needs you" doesn't start
+    /// the flash, which would keep WPF drawing frames for nothing.
+    /// </summary>
+    public bool FlashAllowed { get; set; } = true;
+
     /// <summary>Draws <paramref name="session"/>'s logo in <paramref name="state"/>.</summary>
     public void Show(SessionState session, DisplayState state)
     {
@@ -94,7 +100,7 @@ public sealed class AgentLogo : Grid
             _wash.SetResourceReference(Border.BackgroundProperty, tint);
         else
             _wash.Background = null;   // the tile's own colour shows through
-        SetFlash(state == DisplayState.NeedsYou);
+        SetFlash(state == DisplayState.NeedsYou && FlashAllowed);
     }
 
     /// <summary>Stops the flash, e.g. when the widget or panel hides.</summary>
@@ -115,6 +121,10 @@ public sealed class AgentLogo : Grid
                 RepeatBehavior = RepeatBehavior.Forever,
                 EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut },
             };
+            // WPF draws an animation at the screen's refresh rate (165 Hz on some laptops), which
+            // for this slow fade of a faint tint cost a fifth of a CPU core for as long as a
+            // session waited. 30 frames a second looks the same: each step is under 1% of the tint.
+            Timeline.SetDesiredFrameRate(fade, 30);
             _wash.BeginAnimation(OpacityProperty, fade);
         }
         else

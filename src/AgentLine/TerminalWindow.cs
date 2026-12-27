@@ -282,6 +282,8 @@ public static class TerminalWindow
     /// The process's console window (IntPtr.Zero if it has none) and the console's title
     /// ("" if none), which the agent or shell sets.
     /// </summary>
+    private static readonly object ConsoleLock = new();
+
     private static IntPtr ReadConsole(int pid, out string title)
     {
         title = "";
@@ -289,22 +291,28 @@ public static class TerminalWindow
         // a moment. The app has no console of its own, so FreeConsole loses nothing.
         // Ctrl+C in that terminal must not reach us while attached: ignore it meanwhile.
         IntPtr console = IntPtr.Zero;
-        SetConsoleCtrlHandler(IntPtr.Zero, true);
-        try
+        // One at a time: the console is the whole process's, and clicks (UI thread), DoneSeen
+        // and notifications (thread pool) can all get here at once. Without the lock one
+        // thread's FreeConsole detaches another mid-read, which then finds no window.
+        lock (ConsoleLock)
         {
-            FreeConsole();
-            if (AttachConsole(pid))
+            SetConsoleCtrlHandler(IntPtr.Zero, true);
+            try
             {
-                console = GetConsoleWindow();
-                var sb = new StringBuilder(1024);
-                if (GetConsoleTitleW(sb, (uint)sb.Capacity) > 0)
-                    title = sb.ToString();
                 FreeConsole();
+                if (AttachConsole(pid))
+                {
+                    console = GetConsoleWindow();
+                    var sb = new StringBuilder(1024);
+                    if (GetConsoleTitleW(sb, (uint)sb.Capacity) > 0)
+                        title = sb.ToString();
+                    FreeConsole();
+                }
             }
-        }
-        finally
-        {
-            SetConsoleCtrlHandler(IntPtr.Zero, false);
+            finally
+            {
+                SetConsoleCtrlHandler(IntPtr.Zero, false);
+            }
         }
         return console;
     }
