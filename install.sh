@@ -317,11 +317,16 @@ if [ $make_launcher -eq 1 ]; then
         echo "$launcher_mark"
         echo "# Runs agentline from $app_dir on the .NET runtime it was built with."
         echo '# The panel widget asks for "status --genmon" every second. While AgentLine runs it'
-        echo '# keeps the answer ready (in memory, $XDG_RUNTIME_DIR), so print that. With no fresh'
-        echo '# answer AgentLine is not running: show nothing. Neither starts .NET. In a terminal'
-        echo '# the command always runs.'
-        echo 'if [ "$#" -eq 2 ] && [ "$1" = status ] && [ "$2" = --genmon ] && [ -n "${XDG_RUNTIME_DIR:-}" ] && [ ! -t 1 ]; then'
-        echo '    f=$XDG_RUNTIME_DIR/agentline/genmon.txt'
+        echo '# keeps the answer ready (in memory, $XDG_RUNTIME_DIR, or its data folder without one),'
+        echo '# so print that. With no fresh answer AgentLine is not running: show nothing. Neither'
+        echo '# starts .NET. In a terminal the command always runs.'
+        echo 'if [ "$#" -eq 2 ] && [ "$1" = status ] && [ "$2" = --genmon ] && [ ! -t 1 ]; then'
+        echo '    # The same folder the app picks (Instance.SocketPath, and .NET'"'"'s data folder).'
+        echo '    case ${XDG_RUNTIME_DIR:-} in'
+        echo '        /*) f=$XDG_RUNTIME_DIR/agentline/genmon.txt ;;'
+        echo '        *) case ${XDG_DATA_HOME:-} in /*) d=$XDG_DATA_HOME ;; *) d=$HOME/.local/share ;; esac'
+        echo '           f=$d/AgentLine/run/genmon.txt ;;'
+        echo '    esac'
         echo '    if [ -n "$(find "$f" -newermt "3 seconds ago" 2> /dev/null)" ]; then cat "$f"; else echo "<txt></txt>"; fi'
         echo '    exit 0'
         echo 'fi'
@@ -352,7 +357,10 @@ if [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
 fi
 
 echo 'Installed AgentLine.'
-if [ $started -eq 1 ]; then echo 'Started AgentLine. It starts at login (turn that off in its menu or settings).'; fi
+if [ $started -eq 1 ]; then
+    if [ $login = on ]; then echo 'Started AgentLine. It starts at login (turn that off in its menu or settings).'
+    else echo "Started AgentLine. It doesn't start at login (turn that on in its menu or settings)."; fi
+fi
 echo 'New Claude Code, Codex and Antigravity sessions will pick up the hooks (restart running ones).'
 if codex_applies install; then echo 'Codex asks once to trust the new hooks: choose Trust all.'; fi
 echo "State files appear in: $install_dir/state"

@@ -423,6 +423,7 @@ check 'genmon: no text and no second button (no <txt>, no <txtclick>)' eq "$(pri
 check 'genmon: as high as the panel, less a pixel each side (32 px panel)' eq "$(png_size "$png" | cut -dx -f2)" 30
 check 'genmon: as wide as the Windows widget (220 to 270)' is_between "$(png_size "$png" | cut -dx -f1)" 220 270
 check 'genmon: a click opens the hover panel' eq "$(printf '%s' "$out" | grep -c '<click>.*flyout</click>')" 1
+check 'genmon: the click command is not entity-escaped (genmon runs it as written)' eq "$(printf '%s' "$out" | grep -o '<click>.*</click>' | grep -cE '&(amp|lt|gt|quot|#39);')" 0
 check 'genmon: a tooltip with the details and the other session, escaped' has_text "$out" "Stopped &lt;after&gt; &amp; more"
 check 'genmon: the tooltip lists the other session' has_text "$out" "Codex: Done"
 check 'genmon: the same content reuses its picture' eq "$(img_of "$(app status --genmon)")" "$png"

@@ -126,6 +126,15 @@ touch -d '10 seconds ago' "$tmp/run/agentline/genmon.txt"
 check 'launcher: a stale one is not: an empty widget' eq "$(widget)" '<txt></txt>'
 rm -rf "$tmp/run/agentline"
 check 'launcher: none there: an empty widget' eq "$(widget)" '<txt></txt>'
+# Without XDG_RUNTIME_DIR, or with one that isn't a full path, the app keeps it in its data
+# folder (Instance.SocketPath), and the launcher looks there too.
+mkdir -p "$home/data/AgentLine/run" "$home/.local/share/AgentLine/run"
+echo '<txt>data</txt>' > "$home/data/AgentLine/run/genmon.txt"
+echo '<txt>share</txt>' > "$home/.local/share/AgentLine/run/genmon.txt"
+check 'launcher: no XDG_RUNTIME_DIR: the data folder' eq "$(env -u XDG_RUNTIME_DIR -u XDG_CONFIG_HOME HOME="$home" XDG_DATA_HOME="$home/data" "$launcher" status --genmon)" '<txt>data</txt>'
+check 'launcher: a relative XDG_RUNTIME_DIR: the same' eq "$(env -u XDG_CONFIG_HOME XDG_RUNTIME_DIR=run HOME="$home" XDG_DATA_HOME="$home/data" "$launcher" status --genmon)" '<txt>data</txt>'
+check 'launcher: no XDG_DATA_HOME either: ~/.local/share' eq "$(env -u XDG_RUNTIME_DIR -u XDG_DATA_HOME -u XDG_CONFIG_HOME HOME="$home" "$launcher" status --genmon)" '<txt>share</txt>'
+rm -rf "$home/data/AgentLine/run" "$home/.local/share/AgentLine/run"
 check 'launcher: none of these started the app' test ! -e "$tmp/app-ran"
 # In a terminal (script gives it one) the command itself runs.
 export -f widget

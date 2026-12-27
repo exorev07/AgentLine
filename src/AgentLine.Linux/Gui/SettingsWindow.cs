@@ -77,7 +77,7 @@ public sealed class SettingsWindow : Window
             () => Settings.Current.ShowWidget, on => { Settings.Current.ShowWidget = on; Settings.Save(); });
         Toggle(page, palette, "Start at login", "Starts AgentLine when you log in (~/.config/autostart).",
             () => Autostart.IsOn, on => { Autostart.Set(on); _app.RefreshMenu(); });
-        Toggle(page, palette, "Show the tray icon", "AgentLine's icon in the panel's tray, with the menu on a right-click. The menu is also a right-click away in the hover panel.",
+        Toggle(page, palette, "Show the tray icon", "AgentLine's icon in the panel's tray, with the menu on a right-click. The menu is also a right-click away in the session list.",
             () => Settings.Current.ShowTrayIcon, on => { Settings.Current.ShowTrayIcon = on; Settings.Save(); });
         Choice(page, palette, "Left-click on the tray icon", "What a left-click on AgentLine's tray icon does.",
             new[] { "Open the settings", "Show or hide the widget" }, () => (int)Settings.Current.TrayClick,
