@@ -1,4 +1,4 @@
-# AgentLine hook on Linux
+# AgentLine hooks on Linux
 
 The same hook program as on Windows, `hooks/AgentLineHook.cs`, built for Linux: one native file,
 `agentline-hook`, that needs no .NET to run. It reads one event on stdin and writes the same

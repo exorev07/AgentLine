@@ -9,7 +9,7 @@ AgentLine for the XFCE panel: much the same widget, session list and notificatio
 > from source with one script. If you try it elsewhere, please
 > [say how it went](https://github.com/exorev07/AgentLine/discussions).
 
-![AgentLine on XFCE on X11, in two parts. First, Claude Code in VS Code and Codex in a terminal work at the same time; when Claude Code asks for permission the widget on the panel turns amber and a notification comes up, and its Show button brings VS Code to the front. Hovering the widget shows its tooltip, clicking it opens the panel with every session, and clicking a row brings that session's window to the front. Then the same with Claude Code and Codex both in terminals, until both are done. Pauses are cut](https://github.com/user-attachments/assets/0318a627-eb0b-4d10-a0f6-79e1eb000154)
+![AgentLine on XFCE on X11, in two parts. First, Claude Code in VS Code and Codex in a terminal work at the same time; when Claude Code asks for permission the widget on the panel turns amber and a notification comes up, and its Show button brings VS Code to the front. Hovering the widget shows its tooltip, clicking it opens the session list, and clicking a row brings that session's window to the front. Then the same with Claude Code and Codex both in terminals, until both are done. Pauses are cut](https://github.com/user-attachments/assets/0318a627-eb0b-4d10-a0f6-79e1eb000154)
 
 - [What works where](#what-works-where)
 - [Install](#install)
@@ -76,8 +76,8 @@ done, it starts AgentLine.
 
 The panel restarts once to load the widget.
 
-**4. Restart any open Claude Code, Codex or Antigravity sessions.** Codex asks once to review the new
-hooks: choose **Trust all**.
+**4. Restart any open Claude Code, Codex or Antigravity sessions** (type `/exit` or close the terminal,
+then start the agent again). Codex asks once to review the new hooks: choose **Trust all**.
 
 **5. Check that it works.** Start a session and send a prompt: the widget appears in the panel, just left
 of the tray (the panel's notification area), within a second. Until a session is open, the widget is

@@ -116,7 +116,8 @@ AgentLine works with these agents:
 2. Restart any Claude Code, Codex or Antigravity sessions that were already open: type `/exit` or
    close the terminal, then start the agent again (in VS Code, reload the window).
 3. Codex asks once to review the new hooks: choose **Trust all**.
-4. Start a session and send a prompt. The widget appears just left of the clock. Until a session is
+4. Start a session and send a prompt. The widget appears just left of the tray (the icons next to
+   the clock). Until a session is
    open nothing shows on the taskbar; AgentLine's icon waits in the tray's **^** overflow. (The
    installer starts AgentLine, and so does signing in to Windows while **Start at login** is on.)
 
@@ -136,7 +137,7 @@ and [uninstalling](docs/guide.md#uninstall).
 On Linux the widget sits in the **XFCE panel**. There's no ready-made download yet: a script
 builds it from source. So far it has been tried on Linux Mint 22.3 with XFCE 4.18 on X11.
 
-![AgentLine on XFCE on X11, in two parts. First, Claude Code in VS Code and Codex in a terminal work at the same time; when Claude Code asks for permission the widget on the panel turns amber and a notification comes up, and its Show button brings VS Code to the front. Hovering the widget shows its tooltip, clicking it opens the panel with every session, and clicking a row brings that session's window to the front. Then the same with Claude Code and Codex both in terminals, until both are done. Pauses are cut](https://github.com/user-attachments/assets/0318a627-eb0b-4d10-a0f6-79e1eb000154)
+![AgentLine on XFCE on X11, in two parts. First, Claude Code in VS Code and Codex in a terminal work at the same time; when Claude Code asks for permission the widget on the panel turns amber and a notification comes up, and its Show button brings VS Code to the front. Hovering the widget shows its tooltip, clicking it opens the session list, and clicking a row brings that session's window to the front. Then the same with Claude Code and Codex both in terminals, until both are done. Pauses are cut](https://github.com/user-attachments/assets/0318a627-eb0b-4d10-a0f6-79e1eb000154)
 
 **Will it work on my desktop?**
 
@@ -167,7 +168,8 @@ Tried it on another distribution or desktop?
 - **No extra tokens.** The hooks run on your computer, outside the model. AgentLine adds nothing to
   the agent's context and never calls a model, so your usage and limits stay exactly as they were.
 - **Your sessions stay on your computer.** AgentLine reads only small status files that its own
-  hook writes, and a session's file is deleted when the session ends.
+  hook writes (and terminal titles, to switch to a session's tab), and a session's file is deleted
+  when the session ends.
 - **No conversations or credentials.** The hook records the event, the tool and its target (a file
   name or command), the project folder, the model and the time. Never your prompts, the agent's
   replies, login tokens or cookies.
