@@ -425,7 +425,7 @@ public partial class FlyoutWindow : Window
         foreach (Reveal r in wanted)
         {
             if (!animate)
-                r.Finish();
+                r.ShowNow();
             else if (!old.Contains(r))
                 r.GrowIn(fromNothing: true);
             else if (r.IsLeaving)

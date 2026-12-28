@@ -130,6 +130,19 @@ internal sealed class Reveal : Border
             StartMoving(0, OutMs);
     }
 
+    /// <summary>
+    /// Shows fully at once, whatever it was doing (for a panel that isn't showing). Not Finish:
+    /// a heading is reused, so one that shrank away last time would finish at height 0.
+    /// </summary>
+    public void ShowNow()
+    {
+        Stop();
+        StopGlide();
+        IsHitTestVisible = true;
+        _to = 1;
+        Apply(1);
+    }
+
     /// <summary>Jumps to the end of its movement (for a panel that isn't showing).</summary>
     public void Finish()
     {
