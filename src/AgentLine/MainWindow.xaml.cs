@@ -119,6 +119,13 @@ public partial class MainWindow : Window
     {
         TaskbarHandle = taskbar;
         _room = new TaskbarRoom(taskbar);
+        // The app buttons moved (or the first measurement since the box showed came in):
+        // re-place now rather than at the next tick. Raised on a background thread.
+        _room.Changed += () => Dispatcher.BeginInvoke(() =>
+        {
+            if (!_closed && _hwnd != IntPtr.Zero)
+                PlaceOnTaskbar();
+        });
         InitializeComponent();
         Row.DropModelWhenCramped();   // a crowded taskbar narrows the box: cut the project first
         Row.MonospaceLineTwo();       // project | model in the time's font
@@ -335,6 +342,8 @@ public partial class MainWindow : Window
             StartOver();
             return;
         }
+        // Where the app buttons end is only measured while the box can show (TaskbarRoom.Active).
+        _room.Active = _hasSession && !_paused;
         if (!_hasSession || _paused)
         {
             HideBox();

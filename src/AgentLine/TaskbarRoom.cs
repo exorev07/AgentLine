@@ -33,6 +33,39 @@ public sealed class TaskbarRoom : IDisposable
     private AutomationElement? _frame;   // the taskbar's button container, found once and reused
     private IntPtr _frameTaskbar;
     private bool _disposed;
+    private volatile bool _active = true;   // see Active
+    private int _checking;                  // 1 while a check runs (Interlocked), so two never overlap
+
+    /// <summary>
+    /// Raised, on a background thread, when a check finds the free stretch has changed. The box
+    /// then re-places itself at once instead of at its next one-second tick.
+    /// </summary>
+    public event Action? Changed;
+
+    /// <summary>
+    /// Whether the box needs the measurement. Set false while the box is hidden (no session
+    /// open, or hidden from the menu): the check asks Explorer through UI Automation, and
+    /// there's no point doing that every two seconds for a box nobody sees. The last result is
+    /// kept meanwhile; set true again, it checks at once and raises Changed if things moved.
+    /// </summary>
+    public bool Active
+    {
+        get => _active;
+        set
+        {
+            if (_active == value)
+                return;
+            _active = value;
+            if (value)
+            {
+                lock (_timer)
+                {
+                    if (!_disposed)
+                        _timer.Change(TimeSpan.Zero, Timeout.InfiniteTimeSpan);
+                }
+            }
+        }
+    }
 
     public TaskbarRoom(IntPtr taskbar)
     {
@@ -58,22 +91,39 @@ public sealed class TaskbarRoom : IDisposable
 
     private void Check()
     {
+        // Active can re-arm the timer while a check is still running: let the later one go.
+        // The running check re-arms the timer itself when it ends.
+        if (Interlocked.Exchange(ref _checking, 1) == 1)
+            return;
         try
         {
-            _latest = Measure();
-        }
-        catch (Exception)
-        {
-            // Explorer restarting, a button vanishing mid-read, UI Automation timing out:
-            // forget the container and find it again next time.
-            _latest = null;
-            _frame = null;
-        }
+            if (!_active)
+                return;   // the box is hidden: keep the last result, check again once it shows
 
-        lock (_timer)
+            Result? before = _latest;
+            try
+            {
+                _latest = Measure();
+            }
+            catch (Exception)
+            {
+                // Explorer restarting, a button vanishing mid-read, UI Automation timing out:
+                // forget the container and find it again next time.
+                _latest = null;
+                _frame = null;
+            }
+            if (!Equals(before, _latest))   // records compare by value
+                Changed?.Invoke();
+        }
+        finally
         {
-            if (!_disposed)
-                _timer.Change(Every, Timeout.InfiniteTimeSpan);
+            Interlocked.Exchange(ref _checking, 0);
+            lock (_timer)
+            {
+                // While hidden the timer still ticks, but each tick returns at once (above).
+                if (!_disposed)
+                    _timer.Change(Every, Timeout.InfiniteTimeSpan);
+            }
         }
     }
 
