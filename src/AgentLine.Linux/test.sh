@@ -512,6 +512,22 @@ app panel-widget remove > /dev/null
 wait $!
 check 'panel: remove: nothing left by the plugin as it quits' \
     eq "$(same_json "$FAKE_XFCONF" "$tmp/xfconf-before.json" && echo same)$(test -e "$rc" && echo rc)" same
+# The backup of the panel's settings file: one, from before the first change. XFCE writes the file
+# again after each change, here a line added to it.
+panel_xml=$home/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml
+backups() { find "$home/.config" -name 'xfce4-panel.xml.agentline-backup-*' | sort; }
+check 'panel: no settings file, no backup' eq "$(backups)" ''
+mkdir -p "$(dirname "$panel_xml")"
+echo '<channel name="xfce4-panel" version="1.0"/>' > "$panel_xml"
+cp "$panel_xml" "$tmp/panel-original.xml"
+cp "$tmp/xfconf-before.json" "$FAKE_XFCONF"
+for change in add remove add; do
+    app panel-widget $change > /dev/null
+    echo "<!-- after $change -->" >> "$panel_xml"
+    sleep 1.1   # backups are named by the second
+done
+check 'panel: add, remove, add: one backup, the file from before the first change' \
+    eq "$(backups | wc -l)$(cmp -s "$(backups | tail -n 1)" "$tmp/panel-original.xml" && echo ' same')" '1 same'
 # Moved to the other panel by hand, in both lists, and alone in a third panel.
 cat > "$FAKE_XFCONF" << 'EOF'
 {"/panels": [1, 2, 3], "/panels/panel-1/plugin-ids": [1, 6, 2], "/panels/panel-2/plugin-ids": [6, 4], "/panels/panel-3/plugin-ids": [6],

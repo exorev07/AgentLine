@@ -10,8 +10,9 @@ namespace AgentLine;
 /// panel's plugin-ids, its settings, then the panel restarts to load it. The settings go to both
 /// places genmon has kept them: ~/.config/xfce4/panel/genmon-N.rc (up to 4.1) and xfconf, under
 /// /plugins/plugin-N (from 4.2, which doesn't read the file), so an update of genmon keeps the
-/// widget. The panel's settings file is copied first, to xfce4-panel.xml.agentline-backup-time
-/// next to it. Ours is recognised by its command, in either place.
+/// widget. Before the first change the panel's settings file is copied, to
+/// xfce4-panel.xml.agentline-backup-time next to it; later changes keep that one copy, the panel
+/// as it was before AgentLine. Ours is recognised by its command, in either place.
 ///   agentline panel-widget add | remove
 /// </summary>
 public static class PanelWidget
@@ -183,11 +184,14 @@ public static class PanelWidget
 
     private static string PluginType(int id) => Xfconf(new[] { "-p", $"/plugins/plugin-{id}" }, allowFailure: true).Trim();
 
+    // Only when there is no backup yet: the one kept is the panel as it was before AgentLine first
+    // changed it, and adding or removing the widget again doesn't pile up more.
     private static void Backup()
     {
-        string file = Path.Combine(SelfLaunch.ConfigHome(), "xfce4", "xfconf", "xfce-perchannel-xml", "xfce4-panel.xml");
-        if (File.Exists(file))
-            File.Copy(file, $"{file}.agentline-backup-{DateTime.Now:yyyyMMdd-HHmmss}", overwrite: true);
+        string folder = Path.Combine(SelfLaunch.ConfigHome(), "xfce4", "xfconf", "xfce-perchannel-xml");
+        string file = Path.Combine(folder, "xfce4-panel.xml");
+        if (File.Exists(file) && !Directory.EnumerateFiles(folder, "xfce4-panel.xml.agentline-backup-*").Any())
+            File.Copy(file, $"{file}.agentline-backup-{DateTime.Now:yyyyMMdd-HHmmss}");
     }
 
     // The processes of these plugins: XFCE runs each as "wrapper-2.0 .../libgenmon.so N ...".

@@ -95,8 +95,9 @@ empty. You can also run `~/.local/bin/agentline status` in a terminal: it prints
 | An applications menu entry, which opens the settings | `~/.local/share/applications/agentline.desktop` |
 | The JetBrains Mono font, for the widget | `~/.local/share/fonts/AgentLine/` |
 
-`agentline panel-widget add` changes the XFCE panel's settings, and copies them first to
-`~/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml.agentline-backup-<time>`.
+`agentline panel-widget add` changes the XFCE panel's settings. The first time, it copies them to
+`~/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml.agentline-backup-<time>` first; that one
+copy is kept, the panel as it was before AgentLine.
 
 Running `install.sh` again is safe. It doesn't add anything twice, and keeps start at login off if you
 turned it off. Use `./install.sh -y` to skip the question.
