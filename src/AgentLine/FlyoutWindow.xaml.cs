@@ -40,6 +40,7 @@ public partial class FlyoutWindow : Window
     private enum Group { NeedsYou, Working, Done, Idle }
     private static readonly string[] GroupNames = { "Needs you", "Working", "Done", "Idle" };
     private readonly GroupHeading[] _headings;
+    private readonly Dictionary<UIElement, Reveal> _reveals = new();   // see RevealOf
 
     // Opening and closing, like Windows 11's own taskbar flyouts: the panel slides out of the
     // taskbar's side by a few DIPs while it fades in, and fades out when it closes. Curve and
@@ -182,7 +183,10 @@ public partial class FlyoutWindow : Window
         Panel.Margin = new Thickness(0);   // the slide's room is added in Place
         Panel.Measure(new Size(FlyoutWidth, double.PositiveInfinity));
         Panel.Margin = margin;
-        double closed = Panel.DesiredSize.Height - _rows.Sum(r => r.ExtraHeight);
+        // Entries growing in or shrinking away are counted at the height they end up at, so
+        // the window grows once, before a new row slides in, and not on every frame of it.
+        double closed = Panel.DesiredSize.Height - _rows.Sum(r => r.ExtraHeight)
+            + Rows.Children.Cast<Reveal>().Sum(r => r.HeightToCome);
         double roomToOpen = _rows.Count == 0 ? 0 : _rows.Max(r => r.TallestOpenHeight) - FlyoutRow.CollapsedHeight;
         return (int)Math.Ceiling((closed + roomToOpen) * tb.Scale);
     }
@@ -406,13 +410,50 @@ public partial class FlyoutWindow : Window
             current = group;
         }
 
+        // Each entry sits in a Reveal, so while the panel shows, new rows and headings grow in
+        // and ones that go shrink away where they were, instead of the rows around them jumping
+        // by a whole row. While hidden, everything is put straight where it ends up.
+        bool animate = IsVisible;
+        var wanted = contents.Select(RevealOf).ToList();
+        var old = Rows.Children.Cast<Reveal>().ToList();
+        foreach (Reveal r in wanted)
+        {
+            if (!animate)
+                r.Finish();
+            else if (!old.Contains(r))
+                r.GrowIn(fromNothing: true);
+            else if (r.IsLeaving)
+                r.GrowIn(fromNothing: false);   // came back while on its way out
+        }
+        // Entries no longer wanted keep their place, just after the entry that was above them,
+        // until they've shrunk away (Gone takes them out).
+        var order = new List<Reveal>(wanted);
+        Reveal? above = null;
+        foreach (Reveal r in old)
+        {
+            if (wanted.Contains(r))
+            {
+                above = r;
+                continue;
+            }
+            if (!animate)
+            {
+                r.ShrinkAway();
+                r.Finish();   // raises Gone now
+                continue;
+            }
+            r.ShrinkAway();
+            order.Insert(above == null ? 0 : order.IndexOf(above) + 1, r);
+            above = r;
+        }
+
         // Taking an element out and putting it back makes WPF lay it out and hover-test it again,
         // so only when something moved, came or went.
-        if (!contents.SequenceEqual(Rows.Children.Cast<UIElement>()))
+        if (!order.SequenceEqual(Rows.Children.Cast<Reveal>()))
         {
             Rows.Children.Clear();
-            foreach (UIElement element in contents)
-                Rows.Children.Add(element);
+            foreach (Reveal r in order)
+                Rows.Children.Add(r);
         }
 
         if (IsVisible)
@@ -432,6 +473,29 @@ public partial class FlyoutWindow : Window
         DisplayState.Idle when DoneSeen.IsNew(s) => Group.Done,
         _ => Group.Idle,
     };
+
+    // The Reveal holding a row's entry or a heading, made the first time it's shown. A heading
+    // keeps its Reveal (its group can empty and fill again); a row's goes with it once gone,
+    // as rows are never reused for another session.
+    private Reveal RevealOf(UIElement element)
+    {
+        if (_reveals.TryGetValue(element, out Reveal? reveal))
+            return reveal;
+        reveal = new Reveal(element);
+        bool isHeading = _headings.Any(h => h.Element == element);
+        Reveal r = reveal;
+        r.Gone += () =>
+        {
+            Rows.Children.Remove(r);
+            if (!isHeading)
+            {
+                _reveals.Remove(element);
+                r.Child = null;   // lets the row go
+            }
+        };
+        _reveals[element] = reveal;
+        return reveal;
+    }
 
     private FlyoutRow MakeRow()
     {
