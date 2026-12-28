@@ -362,7 +362,8 @@ agent is in the hook, so supporting another tool mostly means teaching the hook 
 
 **On the taskbar.** Windows 11 has no supported way to add things to the taskbar. So, like
 [FluentFlyout](https://github.com/unchihugo/FluentFlyout), AgentLine makes its window a child of the
-taskbar, over its empty area. It checks every 2 seconds where the app buttons end and keeps clear of them.
+taskbar, over its empty area. While the widget shows, it checks every 2 seconds where the app buttons end and keeps clear of them;
+while it's hidden (no session open), it doesn't check at all.
 If Explorer restarts, the widget comes back by itself.
 
 ## Uninstall

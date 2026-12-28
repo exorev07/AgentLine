@@ -68,6 +68,9 @@ name: `Notifier.cs` (notifications), `TrayIcon.cs`, `AppMenu.cs` (the right-clic
     (`MainWindow.ChoosePlace`; `widget_size` = `logo_only` asks for the logo always, which isn't
     crowded). `MainWindow.Room` reports the last two: a one-time notification (`CheckRoomTip`,
     remembered by a `room-tip-shown` file) and a banner in the settings while it lasts.
+    Where the app buttons end comes from `TaskbarRoom` (UI Automation, every 2 s, off the UI thread),
+    paused while the box is hidden (`TaskbarRoom.Active`): it keeps its last result, checks again as
+    soon as the box shows, and its `Changed` event re-places the box at once.
   - Windows refuses the attach while the taskbar is the foreground window or Start/Search is
     open; the app retries every 2 s and logs that once per run of refusals.
 - **Sessions:**
