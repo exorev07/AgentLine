@@ -94,5 +94,7 @@ sessions, point `AGENTLINE_STATE_DIR` at a folder of made-up state files.
 The tests give every run a temporary `HOME` (and their own XDG folders and runtime folder), so
 they never touch the real `~/.claude`, `~/.codex`, settings or running AgentLine. Nothing in them
 needs a display: bringing a window up is tested against a made-up window list
-(`AGENTLINE_FAKE_WINDOWS`), and the panel widget against a stand-in for `xfconf-query`
-(`test-xfconf-query.py`). The window side was tried by hand on XFCE.
+(`AGENTLINE_FAKE_WINDOWS`), and the panel widget against stand-ins for `xfconf-query`
+(`test-xfconf-query.py`) and the panel itself (`test-panel.sh`, run under its own name through
+`AGENTLINE_PANEL_PROGRAM`, so a real panel is never restarted). The window side was tried by hand
+on XFCE.

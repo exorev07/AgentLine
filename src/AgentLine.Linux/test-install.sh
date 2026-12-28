@@ -32,11 +32,11 @@ check() {
 eq() { [ "$1" = "$2" ]; }
 has() { grep -qF -- "$2" "$1"; }
 
-# xfconf-query and xfce4-panel are stand-ins: a real panel is never changed.
+# xfconf-query is a stand-in, and the panel goes by a name no process has, so a real panel is
+# never changed or restarted (test.sh tests the restart).
 mkdir -p "$tmp/bin"
 ln -s "$here/test-xfconf-query.py" "$tmp/bin/xfconf-query"
-ln -s "$here/test-xfconf-query.py" "$tmp/bin/xfce4-panel"
-export PATH="$tmp/bin:$PATH" FAKE_XFCONF="$tmp/xfconf.json"
+export PATH="$tmp/bin:$PATH" FAKE_XFCONF="$tmp/xfconf.json" AGENTLINE_PANEL_PROGRAM=al-test-panel
 
 # Runs install.sh with HOME=$home (which must be inside this test's folder), XDG_DATA_HOME in
 # it, and no CODEX_HOME. Output goes to $tmp/out.txt; the exit code is returned.

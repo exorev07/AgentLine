@@ -1,12 +1,9 @@
 #!/usr/bin/env python3
 # A stand-in for xfconf-query, for test.sh and test-install.sh: it keeps the xfce4-panel channel
-# in a JSON file ($FAKE_XFCONF), so the tests never reach a real panel's settings. Run under the
-# name xfce4-panel it does nothing. Knows only the options AgentLine uses, and prints what the
-# real one (4.18) prints for them.
+# in a JSON file ($FAKE_XFCONF), so the tests never reach a real panel's settings. Knows only the
+# options AgentLine uses, and prints what the real one (4.18) prints for them. The panel itself has
+# its own stand-in, test-panel.sh.
 import json, os, sys
-
-if os.path.basename(sys.argv[0]) == "xfce4-panel":
-    sys.exit(0)
 path = os.environ["FAKE_XFCONF"]
 store = json.load(open(path)) if os.path.exists(path) else {}
 
