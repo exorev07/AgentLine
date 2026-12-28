@@ -202,7 +202,10 @@ static class AgentLineHook
         const UnixFileMode ownerOnly = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute;
         try
         {
-            if (Directory.Exists(stateDir) && File.GetUnixFileMode(stateDir) != ownerOnly)
+            // The IsWindows check is only for the compiler (warning CA1416): these calls don't
+            // exist on Windows, and this code is only built for Linux.
+            if (!OperatingSystem.IsWindows() && Directory.Exists(stateDir)
+                && File.GetUnixFileMode(stateDir) != ownerOnly)
                 File.SetUnixFileMode(stateDir, ownerOnly);
         }
         catch { }   // e.g. a link to someone else's folder: the event still gets handled
