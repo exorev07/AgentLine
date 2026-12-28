@@ -79,8 +79,8 @@ public sealed class SettingsWindow : Window
             () => Autostart.IsOn, on => { Autostart.Set(on); _app.RefreshMenu(); });
         Toggle(page, palette, "Show the tray icon", "AgentLine's icon in the panel's tray, with the menu on a right-click. The menu is also a right-click away in the session list.",
             () => Settings.Current.ShowTrayIcon, on => { Settings.Current.ShowTrayIcon = on; Settings.Save(); });
-        Choice(page, palette, "Left-click on the tray icon", "What a left-click on AgentLine's tray icon does.",
-            new[] { "Open the settings", "Show or hide the widget" }, () => (int)Settings.Current.TrayClick,
+        Choice(page, palette, "Clicking the tray icon", "What a left-click on AgentLine's tray icon does.",
+            new[] { "Opens settings", "Shows or hides the widget" }, () => (int)Settings.Current.TrayClick,
             i => { Settings.Current.TrayClick = (TrayClickAction)i; Settings.Save(); });
         Choice(page, palette, "Theme", "Follow the system (the desktop's GTK theme), or always dark or light.",
             new[] { "Follow the system", "Dark", "Light" }, () => (int)Settings.Current.Theme,
@@ -96,11 +96,11 @@ public sealed class SettingsWindow : Window
         Toggle(page, palette, "+N other sessions", null, () => Settings.Current.ShowOtherCount, on => { Settings.Current.ShowOtherCount = on; Settings.Save(); });
 
         Section(page, palette, "Sessions");
-        Choice(page, palette, "Quiet after", "A working or waiting session with no update for this long turns grey.",
+        Choice(page, palette, "Mark as quiet after", "A working or waiting session with no update for this long turns grey.",
             Settings.QuietChoices.Select(m => m == 0 ? "Never" : $"{m} minutes").ToArray(),
             () => Math.Max(0, Array.IndexOf(Settings.QuietChoices, Settings.Current.QuietAfterMinutes)),
             i => { Settings.Current.QuietAfterMinutes = Settings.QuietChoices[i]; Settings.Save(); });
-        Toggle(page, palette, "List sessions that haven't had a prompt yet", "Listed last, and not counted in +N.",
+        Toggle(page, palette, "Show unused sessions", "Sessions opened but not prompted yet. Listed last, and not counted in +N.",
             () => Settings.Current.ShowReadySessions, on => { Settings.Current.ShowReadySessions = on; Settings.Save(); });
 
         Section(page, palette, "Notifications");
