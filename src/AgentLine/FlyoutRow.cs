@@ -38,7 +38,7 @@ public sealed class FlyoutRow
     /// </summary>
     public FrameworkElement Entry { get; }
 
-    private readonly Border _divider;
+    private readonly Reveal _divider;
 
     /// <summary>Open, or opening.</summary>
     public bool IsOpen { get; private set; }
@@ -73,19 +73,25 @@ public sealed class FlyoutRow
         };
 
         // Between two rows of the same group (FlyoutWindow puts a heading between groups).
-        _divider = new Border { Height = 1, Margin = new Thickness(8, 4, 8, 4) };
-        _divider.SetResourceReference(Border.BackgroundProperty, "DividerBrush");
+        // In a Reveal of its own, so it grows in or shrinks away when the row above changes
+        // instead of moving the row by its 9 DIPs in one frame.
+        var line = new Border { Height = 1, Margin = new Thickness(8, 4, 8, 4) };
+        line.SetResourceReference(Border.BackgroundProperty, "DividerBrush");
+        _divider = new Reveal(line) { CornerRadius = new CornerRadius(0) };
         var entry = new StackPanel { Background = Brushes.Transparent };   // painted, so it can be hovered
         entry.Children.Add(_divider);
         entry.Children.Add(Root);
         Entry = entry;
     }
 
-    /// <summary>Whether a divider separates this row from the one above it (not for the first row).</summary>
-    public bool DividerAbove
-    {
-        set => _divider.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
-    }
+    /// <summary>
+    /// Whether a divider separates this row from the one above it (not for the first row of a
+    /// group). animate: grow or shrink it (the row is already in the showing panel), else at once.
+    /// </summary>
+    public void SetDividerAbove(bool show, bool animate) => _divider.Set(show, animate);
+
+    /// <summary>The divider's Reveal, for the window's size (Reveal.Inner).</summary>
+    internal Reveal Divider => _divider;
 
     /// <summary>How much taller than a closed row it is right now (0 when closed).</summary>
     public double ExtraHeight => Root.Height - CollapsedHeight;

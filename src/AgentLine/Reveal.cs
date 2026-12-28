@@ -106,7 +106,40 @@ internal sealed class Reveal : Border
     /// For the window's size: how much taller this entry still gets while growing in, or, while
     /// leaving, how much room it still takes that it will give back. In DIPs, as last measured.
     /// </summary>
-    public double HeightToCome => IsLeaving ? -Full * _shown : Full * (1 - _shown);
+    public double HeightToCome => IsLeaving
+        ? -Full * _shown
+        : Full * (1 - _shown) + (Inner?.HeightToCome ?? 0);
+
+    /// <summary>
+    /// A smaller Reveal inside this one's content (a row's divider, a heading's gap above it),
+    /// counted in HeightToCome so the window is sized for it too before it moves.
+    /// </summary>
+    public Reveal? Inner { get; set; }
+
+    /// <summary>
+    /// Shows or hides it: smoothly from where it is, or at once (for a panel that isn't showing,
+    /// or content that's growing in as a whole anyway). For a part of an entry, such as a divider,
+    /// so its Gone, raised once hidden, means nothing here.
+    /// </summary>
+    public void Set(bool show, bool animate)
+    {
+        if (!animate)
+        {
+            if (show)
+            {
+                ShowNow();
+                return;
+            }
+            Stop();
+            IsHitTestVisible = false;
+            _to = 0;
+            Apply(0);
+        }
+        else if (show)
+            GrowIn(fromNothing: false);
+        else
+            ShrinkAway();
+    }
 
     private double Full => Child?.DesiredSize.Height ?? 0;
 

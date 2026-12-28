@@ -398,7 +398,8 @@ public partial class FlyoutWindow : Window
             {
                 GroupHeading heading = _headings[(int)group];
                 heading.Count = grouped.Count(x => x.Group == group);
-                heading.First = current == null;
+                heading.SetFirst(current == null, AnimatesPart(heading.Element));
+                RevealOf(heading.Element).Inner = heading.Gap;
                 contents.Add(heading.Element);
             }
             if (!_rowsById.TryGetValue(session.SessionId, out FlyoutRow? row))
@@ -409,7 +410,9 @@ public partial class FlyoutWindow : Window
             if (_groupOf.TryGetValue(session.SessionId, out Group was) && was != group)
                 changedGroup.Add(row.Entry);
             _groupOf[session.SessionId] = group;
-            row.DividerAbove = group == current;   // a divider between rows of the same group
+            // A divider between rows of the same group.
+            row.SetDividerAbove(group == current, AnimatesPart(row.Entry));
+            RevealOf(row.Entry).Inner = row.Divider;
             row.Show(session, now);
             _rows.Add(row);
             contents.Add(row.Entry);
@@ -483,6 +486,12 @@ public partial class FlyoutWindow : Window
         if (IsVisible)
             Place(fit: false);   // grows the window only if the panel needs more room now
     }
+
+    // Whether a part of this entry (a divider, a heading's gap) should move smoothly when it
+    // changes: only while the panel shows and the entry is already in it. A new entry grows in
+    // as a whole, and a hidden panel is put straight where it ends up.
+    private bool AnimatesPart(UIElement entry) =>
+        IsVisible && _reveals.TryGetValue(entry, out Reveal? r) && Rows.Children.Contains(r);
 
     // Which group a session is shown in. Done = a finished turn the user hasn't seen yet: the
     // ones with the green tile (DoneSeen). A turn that has only just finished stays with the
@@ -593,17 +602,25 @@ public partial class FlyoutWindow : Window
     {
         private readonly Run _count = new();
 
-        public TextBlock Element { get; }
+        /// <summary>What goes in the panel's list: the gap above (see SetFirst), then the text.</summary>
+        public StackPanel Element { get; }
+
+        /// <summary>The extra gap above every heading but the top one, in a Reveal so it can grow and shrink.</summary>
+        public Reveal Gap { get; }
 
         public GroupHeading(string name)
         {
             var nameRun = new Run(name);
             nameRun.SetResourceReference(TextElement.ForegroundProperty, "SecondaryTextBrush");
             _count.SetResourceReference(TextElement.ForegroundProperty, "IdleBrush");
-            Element = new TextBlock { FontSize = 12, FontWeight = FontWeights.SemiBold };
-            Element.Inlines.Add(nameRun);
-            Element.Inlines.Add(new Run("  "));
-            Element.Inlines.Add(_count);
+            var text = new TextBlock { FontSize = 12, FontWeight = FontWeights.SemiBold, Margin = new Thickness(8, 4, 8, 2) };
+            text.Inlines.Add(nameRun);
+            text.Inlines.Add(new Run("  "));
+            text.Inlines.Add(_count);
+            Gap = new Reveal(new Border { Height = 6 }) { CornerRadius = new CornerRadius(0) };
+            Element = new StackPanel();
+            Element.Children.Add(Gap);
+            Element.Children.Add(text);
         }
 
         public int Count
@@ -611,11 +628,11 @@ public partial class FlyoutWindow : Window
             set => _count.Text = value.ToString(CultureInfo.CurrentCulture);
         }
 
-        /// <summary>The top heading sits close to the panel's edge; the others leave a gap to the group above.</summary>
-        public bool First
-        {
-            set => Element.Margin = new Thickness(8, value ? 4 : 10, 8, 2);
-        }
+        /// <summary>
+        /// The top heading sits close to the panel's edge (4 DIPs); the others leave a gap to the
+        /// group above (10). animate: grow or shrink the difference, else at once.
+        /// </summary>
+        public void SetFirst(bool first, bool animate) => Gap.Set(!first, animate);
     }
 
     // ---- Win32 ----
