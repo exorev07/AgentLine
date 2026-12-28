@@ -35,6 +35,7 @@ public sealed class TaskbarRoom : IDisposable
     private bool _disposed;
     private volatile bool _active = true;   // see Active
     private int _checking;                  // 1 while a check runs (Interlocked), so two never overlap
+    private volatile bool _checkAgain;      // a check was asked for while one ran: run it when that ends
 
     /// <summary>
     /// Raised, on a background thread, when a check finds the free stretch has changed. The box
@@ -91,14 +92,21 @@ public sealed class TaskbarRoom : IDisposable
 
     private void Check()
     {
-        // Active can re-arm the timer while a check is still running: let the later one go.
-        // The running check re-arms the timer itself when it ends.
+        // Active can re-arm the timer while a check is still running: let the later one go,
+        // but tell the running check to start the next one at once instead of in two seconds.
         if (Interlocked.Exchange(ref _checking, 1) == 1)
+        {
+            _checkAgain = true;
             return;
+        }
+        bool skipped = false;
         try
         {
             if (!_active)
+            {
+                skipped = true;
                 return;   // the box is hidden: keep the last result, check again once it shows
+            }
 
             Result? before = _latest;
             try
@@ -121,8 +129,13 @@ public sealed class TaskbarRoom : IDisposable
             lock (_timer)
             {
                 // While hidden the timer still ticks, but each tick returns at once (above).
+                // At once instead when a check was asked for meanwhile, or when the box showed
+                // again after this tick skipped (Active's own re-arm may have come just before
+                // this one and been overwritten).
+                bool now = _checkAgain || (skipped && _active);
+                _checkAgain = false;
                 if (!_disposed)
-                    _timer.Change(Every, Timeout.InfiniteTimeSpan);
+                    _timer.Change(now ? TimeSpan.Zero : Every, Timeout.InfiniteTimeSpan);
             }
         }
     }
