@@ -14,11 +14,24 @@ namespace AgentLine;
 /// and cutting off the rest (ClipToBounds); the content itself is laid out at full size,
 /// top-aligned, so its text isn't squashed. Moved frame by frame on FrameClock with the same
 /// decelerating curve as the rows opening (FlyoutRow).
+///
+/// It also glides an entry to a new place (Glide): when the panel's order changes, each entry
+/// starts where it was drawn and slides to where it now belongs. A Border, not a plain
+/// Decorator, so a row changing group can be painted with the panel's fill while it passes
+/// over the others (their backgrounds are see-through, so the texts would mix otherwise).
 /// </summary>
-internal sealed class Reveal : Decorator
+internal sealed class Reveal : Border
 {
     private const double InMs = 250;
     private const double OutMs = 200;
+    private const double GlideMs = 300;
+
+    // The glide: an offset from the entry's place in the layout, moved back to 0.
+    private readonly TranslateTransform _shift = new();
+    private double _glideFrom;
+    private double _glideStartMs = double.NaN;
+    private bool _gliding;
+    private bool _glideRefresh;
 
     private double _shown = 1;               // how much of the content shows, 0 to 1
     private double _from, _to = 1;
@@ -34,6 +47,56 @@ internal sealed class Reveal : Decorator
     {
         Child = content;
         ClipToBounds = true;
+        CornerRadius = new CornerRadius(4);   // as the rows (FlyoutRow), for the lifted fill
+        RenderTransform = _shift;
+    }
+
+    /// <summary>How far it's drawn from its place in the layout right now, in DIPs.</summary>
+    public double ShiftY => _shift.Y;
+
+    /// <summary>
+    /// Starts drawn `fromY` DIPs from its place in the layout and slides into it. lifted: drawn
+    /// above the other entries, with the panel's fill behind it, while it slides (the row that
+    /// changed group, passing over the rows between its old and new place).
+    /// </summary>
+    public void Glide(double fromY, bool lifted)
+    {
+        _glideFrom = fromY;
+        _glideStartMs = double.NaN;
+        if (lifted)
+        {
+            Panel.SetZIndex(this, 1);
+            SetResourceReference(BackgroundProperty, "BoxBrush");
+        }
+        if (!_gliding)
+        {
+            _glideRefresh = FrameClock.AppliesTo(this);
+            CompositionTarget.Rendering += OnGlideFrame;
+            _gliding = true;
+        }
+        OnGlideFrame(null, EventArgs.Empty);
+    }
+
+    private void StopGlide()
+    {
+        _shift.Y = 0;
+        Panel.SetZIndex(this, 0);
+        ClearValue(BackgroundProperty);
+        if (!_gliding)
+            return;
+        CompositionTarget.Rendering -= OnGlideFrame;
+        _gliding = false;
+    }
+
+    private void OnGlideFrame(object? sender, EventArgs e)
+    {
+        double now = FrameClock.NextFrameMs(_glideRefresh);
+        if (double.IsNaN(_glideStartMs))
+            _glideStartMs = now - FrameClock.PeriodMs;   // the first frame already shows some movement
+        double t = Math.Clamp((now - _glideStartMs) / GlideMs, 0, 1);
+        _shift.Y = _glideFrom * (1 - SmoothExpander.KeySpline(0.1, 0.9, 0.2, 1, t));
+        if (t >= 1)
+            StopGlide();
     }
 
     /// <summary>Shrinking away, or gone.</summary>
@@ -71,6 +134,7 @@ internal sealed class Reveal : Decorator
     public void Finish()
     {
         Stop();
+        StopGlide();
         Apply(_to);
         if (IsLeaving)
             Gone?.Invoke();

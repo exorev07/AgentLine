@@ -41,6 +41,7 @@ public partial class FlyoutWindow : Window
     private static readonly string[] GroupNames = { "Needs you", "Working", "Done", "Idle" };
     private readonly GroupHeading[] _headings;
     private readonly Dictionary<UIElement, Reveal> _reveals = new();   // see RevealOf
+    private readonly Dictionary<string, Group> _groupOf = new();      // each session's group, as last shown
 
     // Opening and closing, like Windows 11's own taskbar flyouts: the panel slides out of the
     // taskbar's side by a few DIPs while it fades in, and fades out when it closes. Curve and
@@ -382,10 +383,12 @@ public partial class FlyoutWindow : Window
             if (_pendingRow == gone)
                 CancelPendingRow();
             _rowsById.Remove(id);
+            _groupOf.Remove(id);
         }
 
         // What the panel should hold, top to bottom: each group's heading, then its rows.
         var contents = new List<UIElement>();
+        var changedGroup = new HashSet<UIElement>();   // rows whose session moved to another group
         _rows.Clear();
         Group? current = null;
         for (int i = 0; i < grouped.Count; i++)
@@ -403,6 +406,9 @@ public partial class FlyoutWindow : Window
                 row = MakeRow();
                 _rowsById[session.SessionId] = row;
             }
+            if (_groupOf.TryGetValue(session.SessionId, out Group was) && was != group)
+                changedGroup.Add(row.Entry);
+            _groupOf[session.SessionId] = group;
             row.DividerAbove = group == current;   // a divider between rows of the same group
             row.Show(session, now);
             _rows.Add(row);
@@ -451,9 +457,27 @@ public partial class FlyoutWindow : Window
         // so only when something moved, came or went.
         if (!order.SequenceEqual(Rows.Children.Cast<Reveal>()))
         {
+            // Where each entry is drawn now (its place in the layout plus any glide under way),
+            // so after the reorder each can start from there and glide to its new place.
+            // GetOffset is the place WPF laid it out at, without the glide's transform.
+            var drawnAt = animate
+                ? old.ToDictionary(r => r, r => VisualTreeHelper.GetOffset(r).Y + r.ShiftY)
+                : null;
             Rows.Children.Clear();
             foreach (Reveal r in order)
                 Rows.Children.Add(r);
+            if (drawnAt != null)
+            {
+                Rows.UpdateLayout();   // the new places
+                foreach (Reveal r in order)
+                {
+                    if (!drawnAt.TryGetValue(r, out double y))
+                        continue;   // new: it grows in where it is
+                    double from = y - VisualTreeHelper.GetOffset(r).Y;
+                    if (Math.Abs(from) > 0.5)
+                        r.Glide(from, lifted: r.Child is UIElement c && changedGroup.Contains(c));
+                }
+            }
         }
 
         if (IsVisible)
