@@ -248,6 +248,43 @@ public sealed class X11Windows : IWindowSystem
         return at;
     }
 
+    /// <summary>
+    /// The panel (or bar) under the pointer, in screen pixels: the window there that calls itself
+    /// a dock (_NET_WM_WINDOW_TYPE_DOCK, as the XFCE panel and Polybar do). Null when there is
+    /// none, or without X.
+    /// </summary>
+    public static PanelRect? DockUnderPointer()
+    {
+        PanelRect? found = null;
+        WithDisplay(display =>
+        {
+            ulong root = XDefaultRootWindow(display);
+            ulong typeAtom = Atom(display, "_NET_WM_WINDOW_TYPE");
+            ulong dock = Atom(display, "_NET_WM_WINDOW_TYPE_DOCK");
+            const ulong XA_ATOM = 4;
+            // XQueryPointer on a window names its child under the pointer. A window manager
+            // may wrap a window in a frame of its own, so look a few levels down, not only at
+            // the top-level window.
+            ulong window = root;
+            for (int depth = 0; depth < 3; depth++)
+            {
+                if (!XQueryPointer(display, window, out _, out ulong child, out _, out _, out _, out _, out _)
+                    || child == 0)
+                    return;
+                window = child;
+                if (!Cardinals(display, window, typeAtom, XA_ATOM).Contains(dock))
+                    continue;
+                // Width and height from the window itself, its place on the screen by
+                // translating its top-left corner to the root window's coordinates.
+                if (XGetGeometry(display, window, out _, out _, out _, out uint width, out uint height, out _, out _) != 0
+                    && XTranslateCoordinates(display, window, root, 0, 0, out int x, out int y, out _))
+                    found = new PanelRect(x, y, (int)width, (int)height);
+                return;
+            }
+        });
+        return found;
+    }
+
     // The X server's time now: append nothing to a property of the root window and read the
     // time on the change it reports (the usual way to get it without a user event).
     private static ulong ServerTime(IntPtr display, ulong root)
@@ -401,4 +438,17 @@ public sealed class X11Windows : IWindowSystem
     [DllImport(LibX11)]
     private static extern bool XQueryPointer(IntPtr display, ulong window, out ulong root, out ulong child,
         out int rootX, out int rootY, out int winX, out int winY, out uint mask);
+    [DllImport(LibX11)]
+    private static extern int XGetGeometry(IntPtr display, ulong drawable, out ulong root, out int x, out int y,
+        out uint width, out uint height, out uint border, out uint depth);
+    [DllImport(LibX11)]
+    private static extern bool XTranslateCoordinates(IntPtr display, ulong from, ulong to, int x, int y,
+        out int toX, out int toY, out ulong child);
+}
+
+/// <summary>A panel's place on the screen, in pixels.</summary>
+public readonly record struct PanelRect(int X, int Y, int Width, int Height)
+{
+    public int Right => X + Width;
+    public int Bottom => Y + Height;
 }

@@ -288,7 +288,7 @@ public static class Gui
             _flyout = flyout;
             Refresh();       // no tooltip over the panel
             flyout.Update(_ordered, DateTimeOffset.UtcNow);
-            flyout.ShowNear(X11Windows.Pointer());
+            flyout.ShowNear(X11Windows.Pointer(), X11Windows.DockUnderPointer());
         }
 
         public void OpenSettings()

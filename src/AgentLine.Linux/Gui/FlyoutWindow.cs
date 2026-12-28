@@ -111,15 +111,18 @@ public sealed class FlyoutWindow : Window
         Rebuild(now);
     }
 
-    /// <summary>Opens by the pointer (or the given point), on the screen it's on, and takes the focus.</summary>
-    public void ShowNear((int X, int Y)? pointer)
+    /// <summary>
+    /// Opens by the pointer, on the screen it's on, and takes the focus: just off the edge of the
+    /// panel it was opened from when that's known (dock), else just off the pointer.
+    /// </summary>
+    public void ShowNear((int X, int Y)? pointer, PanelRect? dock)
     {
         Rebuild(DateTimeOffset.UtcNow);
         Opacity = 0;   // placed first, then shown, so it doesn't appear in a corner
         Show();
         Dispatcher.UIThread.Post(() =>
         {
-            Place(pointer);
+            Place(pointer, dock);
             Opacity = 1;
             Activate();
             // Window managers can refuse an app focusing its own new window; asking as a pager
@@ -129,7 +132,7 @@ public sealed class FlyoutWindow : Window
         }, DispatcherPriority.Loaded);
     }
 
-    private void Place((int X, int Y)? pointer)
+    private void Place((int X, int Y)? pointer, PanelRect? dock)
     {
         Screen? screen = pointer is { } p ? Screens.ScreenFromPoint(new PixelPoint(p.X, p.Y)) : null;
         screen ??= Screens.Primary;
@@ -145,9 +148,24 @@ public sealed class FlyoutWindow : Window
         // Low on the screen (a bottom panel): above the pointer; high (a top panel): below it.
         bool above = y > area.Y + area.Height / 2;
         int top = above ? y - height - gap : y + gap;
+        if (dock is { } d && d.Width >= d.Height)
+        {
+            // Off the panel's edge, not the pointer's: the working area doesn't always leave the
+            // panel out (a panel that doesn't reserve its space), and the pointer may be anywhere
+            // on the widget, so going by the pointer alone covered part of it (seen on Mint).
+            above = d.Y + d.Height / 2 > area.Y + area.Height / 2;
+            top = above ? d.Y - height - gap : d.Bottom + gap;
+        }
+        else if (dock is { } v)
+        {
+            // A panel down one side of the screen: beside it, level with the pointer.
+            left = v.X + v.Width / 2 > area.X + area.Width / 2 ? v.X - width - gap : v.Right + gap;
+            top = y - height / 2;
+            above = false;
+        }
         top = Math.Clamp(top, area.Y + gap, Math.Max(area.Y + gap, area.Bottom - height - gap));
         Position = new PixelPoint(left, top);
-        // Above the pointer (a bottom panel), the panel grows upwards when a row opens, as on
+        // Above (a bottom panel), the panel grows upwards when a row opens, as on
         // Windows: its bottom edge stays put. Below it, it grows downwards.
         _anchorBottom = above ? top + height : null;
         _areaTop = area.Y + gap;
