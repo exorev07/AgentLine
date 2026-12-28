@@ -14,7 +14,8 @@ namespace AgentLine;
 /// left, the time on the right, 11 DIP JetBrains Mono), then a divider and "+N" (11 DIP), and
 /// 8 DIP of padding on the right. 220 to 270 DIP wide, growing in steps of 10 (MainWindow's
 /// widths), one line on a low panel, the logo alone when the widget size is Logo only.
-/// One DIP is one pixel on a panel of 32 to 48 pixels; a taller panel scales it up.
+/// One DIP is one pixel on a panel of 32 to 48 pixels; a taller panel scales it up. On a
+/// vertical panel it's drawn across the panel's width and turned to read from the top down.
 /// The file is named after everything drawn in it, so a picture is drawn only when something
 /// in it changes (the time, most often, once a second while working).
 /// </summary>
@@ -30,13 +31,14 @@ public static class WidgetImage
         string Action, string ActionColour, string Project, string Model, string Time, string Others);
 
     /// <summary>Draws (or reuses) the widget's picture for this content; returns its path.</summary>
-    public static string Png(Content c, Palette palette, int panelHeight)
+    public static string Png(Content c, Palette palette, PanelShape panel)
     {
         // The box fills the panel, less a pixel above and below; up to 40 DIP high at 1:1.
-        int height = Math.Max(16, panelHeight - 2);
+        // On a vertical panel it's drawn the same, across the panel's width, then turned.
+        int height = Math.Max(16, panel.Size - 2);
         double s = height > 40 ? height / 40.0 : 1.0;
         string key = string.Join("\u0001", c.Agent, c.LogoColour, c.LogoOnly, c.Action, c.ActionColour, c.Project, c.Model,
-            c.Time, c.Others, height, palette.IsDark, Settings.Current.ShowProject, Settings.Current.ShowModel);
+            c.Time, c.Others, height, panel.Vertical, palette.IsDark, Settings.Current.ShowProject, Settings.Current.ShowModel);
         string hash = Convert.ToHexString(SHA1.HashData(Encoding.UTF8.GetBytes(key)))[..12].ToLowerInvariant();
         string folder = Logos.CacheFolder();
         string file = Path.Combine(folder, $"widget-{hash}.png");
@@ -44,7 +46,9 @@ public static class WidgetImage
             return file;
         Directory.CreateDirectory(folder);
 
-        using SKBitmap bitmap = Draw(c, palette, height, s);
+        using SKBitmap drawn = Draw(c, palette, height, s);
+        using SKBitmap? turned = panel.Vertical ? Turned(drawn) : null;
+        SKBitmap bitmap = turned ?? drawn;
         using SKData png = bitmap.Encode(SKEncodedImageFormat.Png, 100);
         string temp = file + "." + Environment.ProcessId + ".tmp";
         using (FileStream f = File.Create(temp))
@@ -52,6 +56,19 @@ public static class WidgetImage
         File.Move(temp, file, overwrite: true);
         RemoveOld(folder, file);
         return file;
+    }
+
+    // A quarter turn clockwise, so it reads from the top down with the logo at the top, the
+    // way XFCE turns its own clock and labels on a vertical panel.
+    private static SKBitmap Turned(SKBitmap drawn)
+    {
+        var turned = new SKBitmap(drawn.Height, drawn.Width, SKColorType.Rgba8888, SKAlphaType.Premul);
+        using var canvas = new SKCanvas(turned);
+        canvas.Clear(SKColors.Transparent);
+        canvas.Translate(drawn.Height, 0);
+        canvas.RotateDegrees(90);
+        canvas.DrawBitmap(drawn, 0, 0);
+        return turned;
     }
 
     // Keeps the newest few pictures (the panel may still be loading the one before) and

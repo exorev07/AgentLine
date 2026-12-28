@@ -109,7 +109,7 @@ public static class Gui
             _notifier?.Update(_all, now);
             UpdateTray();
             _flyout?.Update(_ordered, now);
-            Genmon.WriteCache(Genmon.Output(now, Palette.Current, Genmon.PanelSize(), _ordered, tooltip: _flyout == null) + "\n");
+            Genmon.WriteCache(Genmon.Output(now, Palette.Current, Genmon.Panel(), _ordered, tooltip: _flyout == null) + "\n");
         }
 
         // A watcher makes changes show at once; the tick catches anything it misses.

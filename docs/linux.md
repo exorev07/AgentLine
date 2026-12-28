@@ -108,7 +108,8 @@ turned it off. Use `./install.sh -y` to skip the question.
 - **The widget** shows the session that most needs you: the action on line 1; the project, model and time
   on line 2; then `+N` for your other sessions. The logo is coral (Claude Code), periwinkle (Codex)
   or green (Antigravity) while working, amber while it needs you, and grey when done or quiet. Hover it
-  for a tooltip with every session.
+  for a tooltip with every session. On a vertical panel it's turned to read from the top down, like the
+  panel's clock.
 - **Click the widget** to open the session list. Rest the pointer on a session to see its details. Esc, or
   a click elsewhere, closes the list.
 - **Click a session** in the list to bring its terminal or VS Code window to the front (X11 only). When a

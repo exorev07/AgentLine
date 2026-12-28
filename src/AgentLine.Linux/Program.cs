@@ -64,7 +64,7 @@ public static class Program
             switch (args[0])
             {
                 case "status" when args.Contains("--genmon"):
-                    Console.WriteLine(Genmon.Output(DateTimeOffset.UtcNow, Palette.Current, Genmon.PanelSize()));
+                    Console.WriteLine(Genmon.Output(DateTimeOffset.UtcNow, Palette.Current, Genmon.Panel()));
                     return 0;
                 case "status":
                     return Status(json: args.Contains("--json"));

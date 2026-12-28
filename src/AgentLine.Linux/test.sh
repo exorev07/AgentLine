@@ -456,6 +456,13 @@ cat > "$home/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml" << 'EOF'
 </channel>
 EOF
 check 'genmon: the panel height read from its settings (24 px panel)' eq "$(png_size "$(img_of "$(app status --genmon)")" | cut -dx -f2)" 22
+panel_file=$home/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml
+sed -i 's|<property name="size" type="uint" value="24"/>|&<property name="mode" type="uint" value="1"/>|' "$panel_file"
+vertical=$(png_size "$(img_of "$(app status --genmon)")")
+check 'genmon: a vertical panel turns it: as wide as the panel, less 2' eq "${vertical%x*}" 22
+check 'genmon: a vertical panel turns it: as long as the Windows widget is wide' is_between "${vertical#*x}" 220 270
+sed -i 's|<property name="mode" type="uint" value="1"/>|<property name="mode" type="uint" value="2"/>|' "$panel_file"
+check 'genmon: a deskbar panel turns it too (it would show only a slice)' eq "$(png_size "$(img_of "$(app status --genmon)")" | cut -dx -f1)" 22
 rm -f "${state:?}"/*
 check 'genmon: no session, nothing shown' eq "$(app status --genmon)" '<txt></txt>'
 app_state=

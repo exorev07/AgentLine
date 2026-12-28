@@ -52,7 +52,7 @@ public static class Genmon
 
     /// <param name="tooltip">False while the hover panel is open: the tooltip would cover it
     /// (the pointer is still on the widget after the click). An empty tooltip shows nothing.</param>
-    public static string Output(DateTimeOffset now, Palette palette, int panelSize, List<SessionState>? orderedSessions = null,
+    public static string Output(DateTimeOffset now, Palette palette, PanelShape panel, List<SessionState>? orderedSessions = null,
         bool tooltip = true)
     {
         Settings settings = Settings.Current;
@@ -80,7 +80,7 @@ public static class Genmon
 
         // One picture, so the panel shows one button; its click opens the hover panel.
         var output = new StringBuilder();
-        output.Append("<img>").Append(WidgetImage.Png(content, palette, panelSize)).Append("</img>");
+        output.Append("<img>").Append(WidgetImage.Png(content, palette, panel)).Append("</img>");
         // The click command as it is: genmon cuts it out with strstr and runs it without decoding
         // entities, so an escaped quote (&#39;) would reach the command line as written. Only a
         // "</click>" inside it could cut it short, which no real path holds: then no click.
@@ -110,10 +110,11 @@ public static class Genmon
         .Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;").Replace("'", "&#39;").Replace("\"", "&quot;");
 
     /// <summary>
-    /// The panel's height in pixels, from XFCE's saved panel settings (the first panel with a
-    /// Generic Monitor in it, else the first panel); 32 when they can't be read.
+    /// The panel's size in pixels (its height, or its width when it runs down one side of the
+    /// screen) and whether it does, from XFCE's saved panel settings: the first panel with a
+    /// Generic Monitor in it, else the first panel. A 32 px horizontal panel when they can't be read.
     /// </summary>
-    public static int PanelSize()
+    public static PanelShape Panel()
     {
         try
         {
@@ -125,22 +126,33 @@ public static class Genmon
                 .Where(p => (string?)p.Attribute("value") == "genmon")
                 .Select(p => ((string?)p.Attribute("name") ?? "").Replace("plugin-", ""))
                 .ToHashSet();
-            int? first = null;
+            PanelShape? first = null;
             foreach (XElement panel in panels?.Elements("property") ?? Enumerable.Empty<XElement>())
             {
-                int size = int.TryParse((string?)panel.Elements("property")
-                    .FirstOrDefault(p => (string?)p.Attribute("name") == "size")?.Attribute("value"), out int v) ? v : 0;
+                string? Value(string name) => (string?)panel.Elements("property")
+                    .FirstOrDefault(p => (string?)p.Attribute("name") == name)?.Attribute("value");
+                int size = int.TryParse(Value("size"), out int v) ? v : 0;
                 if (size <= 0) continue;
-                first ??= size;
+                // "mode": 0 horizontal (also when missing), 1 vertical, 2 deskbar. A deskbar runs
+                // down one side too, with its items lying flat, but as narrow as it usually is the
+                // flat widget shows only a slice of its middle (tried): so it's turned there too.
+                var shape = new PanelShape(size, Value("mode") is "1" or "2");
+                first ??= shape;
                 bool hasGenmon = panel.Elements("property").Where(p => (string?)p.Attribute("name") == "plugin-ids")
                     .SelectMany(p => p.Elements("value")).Any(v2 => genmonIds.Contains((string?)v2.Attribute("value") ?? ""));
-                if (hasGenmon) return size;
+                if (hasGenmon) return shape;
             }
-            return first ?? 32;
+            return first ?? PanelShape.Default;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Xml.XmlException or NullReferenceException)
         {
-            return 32;
+            return PanelShape.Default;
         }
     }
+}
+
+/// <summary>The panel the widget is in: its size across in pixels, and whether it runs down one side.</summary>
+public readonly record struct PanelShape(int Size, bool Vertical)
+{
+    public static readonly PanelShape Default = new(32, false);
 }
