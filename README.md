@@ -72,7 +72,7 @@ A working or waiting session that hasn't changed for 10 minutes goes quiet: its 
 ### Every session, one hover away
 
 <p align="center">
-  <img src="docs/images/flyout-dark.png" width="379" alt="The widget and its hover panel: a Claude Code session that needs permission, in full, then a Codex session editing a file and a finished Antigravity session">
+  <img src="docs/images/flyout-dark.png" width="379" alt="The widget and its hover panel, grouped: under Needs you a Claude Code session that needs permission, under Working a Codex session editing a file, under Idle a finished Antigravity session">
   <br>
   <sub>The session that needs you in full, with its folder and what the turn has done; the rest below.</sub>
 </p>
