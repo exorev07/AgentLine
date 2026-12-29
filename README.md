@@ -35,7 +35,7 @@ hooks (small commands they run on your own computer at each step of a session), 
 word to your conversations or calls a model, and it never reads your prompts, the agent's replies
 or your logins. Nothing about your sessions leaves your machine.
 
-![Claude Code and Codex in Windows Terminal and Antigravity in VS Code work at the same time. The AgentLine widget on the taskbar flashes amber while Claude Code waits for permission; hovering opens the panel with every session, and clicking Claude Code's row brings its terminal to the front to approve. When all three are done, each logo's tile turns green; clicking a row brings that session's window to the front and its green clears. Working stretches are sped up](https://github.com/user-attachments/assets/2102fe4f-6926-4e7c-a1b6-a9caf28f830b)
+![Claude Code, Codex and Antigravity work at the same time, each in its own Windows Terminal window. The AgentLine widget on the taskbar flashes amber while Claude Code waits for permission; hovering opens the panel, with the sessions grouped under Needs you, Working and Idle. Resting on Claude Code's row opens its details, and clicking it brings its terminal to the front to approve. With the panel open, each session moves down to Done as it finishes, its logo's tile turning green; clicking a Done row brings that session's window to the front and moves it down to Idle. Working stretches are sped up](https://github.com/user-attachments/assets/07a8e303-5054-4a5d-af87-4e8049ec2096)
 
 ## Features
 
