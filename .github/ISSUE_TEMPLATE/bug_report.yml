@@ -31,7 +31,7 @@ body:
       description: >
         Right-click the widget or tray icon (on Linux, the session list); the version is the first
         line of the menu. If you built it from source, add the commit (`git rev-parse --short HEAD`).
-      placeholder: "1.7.0"
+      placeholder: "1.8.0"
     validations:
       required: true
 

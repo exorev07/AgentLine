@@ -11,7 +11,7 @@
     <RootNamespace>AgentLine</RootNamespace>
     <!-- Shown at the top of the menu and in error.log, and the installer's version.
          1.0.0 is the first public release. -->
-    <Version>1.7.0</Version>
+    <Version>1.8.0</Version>
     <!-- The app's own icon (exe, Start menu shortcut, Task Manager). Made by
          Assets/Icons/make-icons.ps1, like the tray icons below. -->
     <ApplicationIcon>Assets\Icons\AgentLine.ico</ApplicationIcon>
