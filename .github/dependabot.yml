@@ -1,4 +1,6 @@
-# Dependabot keeps the GitHub Actions in .github/workflows up to date.
+# Dependabot keeps the GitHub Actions in .github/workflows and the apps' NuGet packages
+# up to date.
+#
 # The workflows pin each action to an exact commit (safer than a tag, which its owner can
 # move), so they never update by themselves. Once a month Dependabot looks for newer
 # releases and opens one pull request that moves the pins, keeping the "# vX.Y.Z" comments
@@ -11,5 +13,19 @@ updates:
       interval: monthly
     groups:
       actions:
+        patterns:
+          - "*"
+
+  # The apps' NuGet packages (WPF-UI for Windows; Avalonia and Tmds.DBus.Protocol for
+  # Linux): one grouped pull request a month. CI only checks that they build, so run the
+  # app and look at it before merging a major version of a UI package.
+  - package-ecosystem: nuget
+    directories:
+      - /src/AgentLine
+      - /src/AgentLine.Linux
+    schedule:
+      interval: monthly
+    groups:
+      nuget:
         patterns:
           - "*"
