@@ -44,8 +44,8 @@ or your logins. Nothing about your sessions leaves your machine.
 - **The session that needs you comes first:** the widget shows the one that most needs you. Hover
   it to see every session, and rest on one for its folder and what the turn has done so far.
 - **Back to the right tab in one click:** click a session to bring its terminal or VS Code window
-  to the front, on the session's own tab in Windows Terminal or the [herdr](https://herdr.dev) terminal
-  app, or its terminal in [Orca](https://github.com/stablyai/orca).
+  to the front, on the session's own tab in Windows Terminal or [herdr](https://herdr.dev), or its
+  terminal in [Orca](https://github.com/stablyai/orca).
 - **Done stays green until you've seen it:** a finished turn says what it did, such as
   `Done · Edited invoice.py +2`, and its tile stays green until you've looked at its window.
 - **Notifications when it matters:** when a session needs you and, if you like, when one finishes.
@@ -121,9 +121,9 @@ tab, pane or terminal.
    close the terminal, then start the agent again (in VS Code, reload the window).
 3. Codex asks once to review the new hooks: choose **Trust all**.
 4. Start a session and send a prompt. The widget appears just left of the tray (the icons next to
-   the clock). Until a session is
-   open nothing shows on the taskbar; AgentLine's icon waits in the tray's **^** overflow. (The
-   installer starts AgentLine, and so does signing in to Windows while **Start at login** is on.)
+   the clock). Until a session is open nothing shows on the taskbar; AgentLine's icon waits in the
+   tray's **^** overflow. (The installer starts AgentLine, and so does signing in to Windows while
+   **Start at login** is on.)
 
 > [!NOTE]
 > The installer isn't code-signed yet, so Windows may warn about it, mostly when you download it
@@ -172,9 +172,8 @@ Tried it on another distribution or desktop?
 - **No extra tokens.** The hooks run on your computer, outside the model. AgentLine adds nothing to
   the agent's context and never calls a model, so your usage and limits stay exactly as they were.
 - **Your sessions stay on your computer.** AgentLine reads only small status files that its own
-  hook writes (and terminal titles, or herdr's and Orca's own lists of their terminals, to switch to
-  a session), and a session's file is deleted
-  when the session ends.
+  hook writes, plus, to switch to a session, terminal titles and herdr's and Orca's lists of their
+  terminals. A session's file is deleted when the session ends.
 - **No conversations or credentials.** The hook records the event, the tool and its target (a file
   name or command), the project folder, the model and the time. Never your prompts, the agent's
   replies, login tokens or cookies.
