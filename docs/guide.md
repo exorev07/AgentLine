@@ -24,6 +24,16 @@ computer at each step of a session (a prompt sent, a tool run, the turn ending).
 AgentLine's own hook, which tells the widget what each session is doing. Your other hooks and settings
 stay as they are.
 
+### winget
+
+`winget install exorev07.AgentLine` downloads the same installer as the release page, checks it against
+the SHA-256 listed for it, and runs it without its pages, so it takes the default choices (Start at login
+is on: change it later in AgentLine's settings). To go through the installer's pages instead, add `-i`:
+
+```powershell
+winget install exorev07.AgentLine -i
+```
+
 ### The PowerShell command
 
 The README's command runs [`web-install.ps1`](../web-install.ps1), a short script you can read first. It:
@@ -38,7 +48,8 @@ be installed there until it's signed.
 
 ### What the installer changes
 
-It installs for your Windows account only, and lists all of this before it starts:
+It installs for your Windows account only, and lists all of this before it starts (a winget install
+skips its pages):
 
 | What | Where |
 |---|---|
