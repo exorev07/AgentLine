@@ -71,8 +71,8 @@ It installs for your Windows account only, and lists all of this before it start
 
 ### Update
 
-Run a newer installer over the old one, or the [PowerShell command](#the-powershell-command) again.
-Your settings are kept.
+Run `winget upgrade exorev07.AgentLine` if you installed with winget, or run a newer installer over
+the old one, or the [PowerShell command](#the-powershell-command) again. Your settings are kept.
 
 Once a day AgentLine checks GitHub for a newer version and, if there is one, sends a notification;
 clicking it opens the release page. It never downloads or installs anything itself. Turn the check

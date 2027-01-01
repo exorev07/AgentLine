@@ -8,6 +8,7 @@
 
 <p align="center">
   <a href="https://github.com/exorev07/AgentLine/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/exorev07/AgentLine?color=b3a4f2&labelColor=262624"></a>
+  <a href="#windows-11"><img alt="winget" src="https://img.shields.io/winget/v/exorev07.AgentLine?label=winget&color=b3a4f2&labelColor=262624"></a>
   <a href="https://github.com/exorev07/AgentLine/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/exorev07/AgentLine/total?color=b3a4f2&labelColor=262624"></a>
   <a href="#windows-11"><img alt="Windows 11" src="https://img.shields.io/badge/Windows-11-8f8d87?labelColor=262624"></a>
   <a href="#linux-experimental"><img alt="Linux: experimental" src="https://img.shields.io/badge/Linux-experimental-8f8d87?labelColor=262624"></a>
@@ -106,8 +107,13 @@ tab, pane or terminal.
 
 ### Windows 11
 
-1. Open PowerShell (press Start, type *PowerShell* and open it), paste this and press Enter. It
-   downloads the latest installer, checks it and opens it
+1. Open a terminal (press Start, type *Terminal* and open it), paste this and press Enter:
+
+   ```powershell
+   winget install exorev07.AgentLine
+   ```
+
+   Or use this PowerShell command, which downloads the latest installer, checks it and opens it
    ([what the script does](docs/guide.md#the-powershell-command)):
 
    ```powershell
@@ -115,7 +121,7 @@ tab, pane or terminal.
    ```
 
    Or download `AgentLine-Setup-<version>.exe` from the
-   [latest release](https://github.com/exorev07/AgentLine/releases/latest) and run it. Either way
+   [latest release](https://github.com/exorev07/AgentLine/releases/latest) and run it. Whichever you choose,
    it needs no admin rights, and nothing else has to be installed.
 2. Restart any Claude Code, Codex or Antigravity sessions that were already open: type `/exit` or
    close the terminal, then start the agent again (in VS Code, reload the window).
