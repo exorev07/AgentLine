@@ -217,3 +217,5 @@ powershell -ExecutionPolicy Bypass -File installer\build.ps1            # instal
   on every push to `main` and every pull request (not for doc-only changes), and by hand for
   release builds; the installer is kept on the run's page. `linux.yml` does the same for the Linux
   side (`hooks/linux/test-hook.sh`, `src/AgentLine.Linux/test.sh` and `test-install.sh`).
+  `winget.yml` opens the winget-pkgs pull request when a release is published (Komac, pinned by
+  version and SHA256; it needs the release asset named `AgentLine-Setup-<version>.exe`).
