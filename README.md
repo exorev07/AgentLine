@@ -100,6 +100,10 @@ AgentLine works with these agents:
 | **Antigravity CLI** (`agy`), in a terminal | Supported on Windows; untested on Linux. The Antigravity app and IDE are untested |
 | Gemini CLI and others | Planned. [Request an agent](https://github.com/exorev07/AgentLine/issues/new?template=agent_request.yml) |
 
+On Windows it works in Windows Terminal, the classic console, VS Code, [herdr](https://herdr.dev) (the
+desktop app or in a terminal) and [Orca](https://github.com/stablyai/orca): click a session to jump to its
+tab, pane or terminal.
+
 ### Windows 11
 
 1. Open PowerShell (press Start, type *PowerShell* and open it), paste this and press Enter. It
@@ -168,7 +172,8 @@ Tried it on another distribution or desktop?
 - **No extra tokens.** The hooks run on your computer, outside the model. AgentLine adds nothing to
   the agent's context and never calls a model, so your usage and limits stay exactly as they were.
 - **Your sessions stay on your computer.** AgentLine reads only small status files that its own
-  hook writes (and terminal titles, to switch to a session's tab), and a session's file is deleted
+  hook writes (and terminal titles, or herdr's and Orca's own lists of their terminals, to switch to
+  a session), and a session's file is deleted
   when the session ends.
 - **No conversations or credentials.** The hook records the event, the tool and its target (a file
   name or command), the project folder, the model and the time. Never your prompts, the agent's

@@ -65,7 +65,7 @@ It installs for your Windows account only, and lists all of this before it start
   group, `agentline`, in `~/.gemini/config/hooks.json`; `/hooks` in `agy` lists them.
 - **Installed Antigravity after AgentLine?** Press **Add hooks** in AgentLine's settings (About > Hooks),
   or run the AgentLine installer again.
-- **What's been tested.** The Antigravity CLI (`agy` 1.6.4) in Windows Terminal and herdr. The Antigravity
+- **What's been tested.** The Antigravity CLI (`agy` 1.6.7) in Windows Terminal and herdr. The Antigravity
   app and IDE haven't been tried yet, so please
   [say how it goes](https://github.com/exorev07/AgentLine/issues/new?template=bug_report.yml).
 
